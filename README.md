@@ -337,6 +337,28 @@ structural results of Sections 4.4–5 (Theorems 7–8, Propositions 1–2).
   * Theorem 4 is stated one-sidedly, V̂(η) − V̂(μ₀) ≤ L · d_KR(η, μ₀), for all priors η, μ₀
     on [0, 1]; swapping them gives the other side.
 
+## Related work
+A comparison with other Lean 4 economics libraries, from their public GitHub pages (read December
+2026; nothing was built or audited, and most of their files were not opened).
+* **[LeanMicroeconomics](https://github.com/LeanEconomics/LeanMicroeconomics)** formalises whole
+  textbooks (Krishna, Börgers, Mas-Colell–Whinston–Green, Kreps and others), so it is far broader
+  than this library. Its optimal auction (`proposition_5_3`, after Krishna) covers asymmetric
+  bidders with their own, possibly unbounded, supports, and extends to every equilibrium of every
+  mechanism; here bidders share the support [a, b] and competitors are bounded, direct and
+  Bayesian incentive compatible. It assumes regular distributions; here ironing covers irregular
+  ones.
+* **[matheconlib](https://github.com/matheconlib/matheconlib)** proves revenue equivalence for
+  symmetric independent private values, with revenue the expected second-highest type; here
+  revenue equivalence is the one-buyer envelope version. Its posted-price theorem compares posted
+  prices with each other; Riley–Zeckhauser here compares them with every IC, IR mechanism.
+* **[EconCSLib](https://github.com/gametheoryinlean/EconCSLib)** proves Myerson's lemma in dominant
+  strategies and VCG, and has a regular optimal single-item auction file.
+* **[AppliedModelingLib](https://github.com/nikhgarg/AppliedModelingLib)** formalises economics and
+  computation papers one by one (generalised second-price auctions, digital goods, matching).
+
+In the pages read, we found no ironing, no Bayesian persuasion or information design, and no
+Doval–Skreta. That is absence of evidence from listings and READMEs, not a claim of priority.
+
 ## Style
 The proofs aim to read like a Halmos textbook: name the one concept a proof keeps circling,
 prove a few short facts about it, and let each theorem be a short corollary. See `CLAUDE.md`.
