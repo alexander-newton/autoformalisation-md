@@ -23,6 +23,7 @@ special case of the paper's result, or carries an extra hypothesis, this README 
 | **Kolotilin (2018); Dworczak–Martini (2019)**: strong persuasion duality, continuum of states (posterior-mean case of Dworczak–Kolotilin 2024) | `MeanDuality.lean` | `MeanPersuasion.strong_duality`, `PosteriorMeans.value_le`, `Signal.value_le_priceValue`, `priceValue_of_convexOn` |
 | **Strassen (1965) on [0, 1]**: every distribution of posterior means comes from a signal; an optimal signal exists | `Strassen.lean` | `MeanPersuasion.PosteriorMeans.exists_signal`, `exists_optimal_signal` |
 | **The best price exists** for Lipschitz V (dual attainment; the one-dimensional case of Dworczak–Kolotilin 2024, Corollary 2 and Theorem 5) | `PriceAttainment.lean` | `MeanPersuasion.exists_optimal_price` |
+| **Dworczak–Kolotilin (2024)** in any dimension: Theorem 1, complementary slackness, verification | `MomentSignals.lean` | `MomentPersuasion.Signal.value_le`, `Signal.ae_mean_posterior`, `Signal.value_eq_iff`, `Signal.optimal_of_slack` |
 | **Dworczak–Kolotilin**, continuum of states: weak duality and the verification theorem (sufficiency of complementary slackness) | `MeanPersuasion.lean` | `MeanPersuasion.Signal.value_le`, `Signal.optimal_of_slack`, `full_optimal`, `silent_optimal` |
 | **Dworczak–Kolotilin (2024)**, Theorems 1–2 and Corollary 1, with state prices | `StatePrices.lean` | `MeanPersuasion.Signal.value_le_statePrice`, `exists_optimal_signal_stateValue`, `complementary_slackness` |
 | **Dworczak–Kolotilin (2024)**, Theorem 3: dual attainment iff bounded steepness | `DualAttainment.lean` | `MeanPersuasion.dual_attainment_tfae`, `gale` |
@@ -310,6 +311,11 @@ structural results of Sections 4.4–5 (Theorems 7–8, Propositions 1–2).
 * **Dworczak–Kolotilin (2024)** (`StatePrices.lean`, `DualAttainment.lean`,
   `MomentPrices.lean`, `TangentPrices.lean`).
   * Only the one-dimensional moment case: Ω = X = [0, 1] and V(ν) = v(E_ν ω).
+  * **Any dimension** (`MomentSignals.lean`, namespace `MomentPersuasion`) is a first stage. It has
+    a compact Ω inside a compact convex X in a separable Banach space, with DK's martingale
+    constraint. It proves Theorem 1, its equality case, and the "if" half of Corollary 1. Not yet
+    done: Theorems 2–6 and the "only if" half of Corollary 1, which needs Theorem 2. State prices
+    are taken measurable on the whole space, and convex prices Lipschitz on X.
   * DK's convention is Ω = supp μ₀. Here the state space is [0, 1] and the prior may lack full
     support; state prices are constrained on all beliefs on [0, 1]. Accordingly Theorem 5 says
     p̄ = p on supp μ₀ (DK: on Ω), and the "only if" directions of Theorem 6 and Remark 1 assume
