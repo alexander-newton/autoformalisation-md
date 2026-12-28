@@ -87,16 +87,6 @@ lemma exists_mem_support {θ : E} (hθ : θ ∈ Sg.prior.support) : ∃ m, (θ, 
         (Sg.state_mem.and Sg.mean_mem))) hθ
   exact ⟨z.2, hz⟩
 
-/-- A measurable condition holds almost surely iff it holds posterior by posterior. -/
-lemma ae_iff_ae_posterior {P : E × E → Prop} (hP : MeasurableSet {z | P z}) :
-    (∀ᵐ z ∂Sg.π, P z) ↔ ∀ᵐ m ∂Sg.meanLaw, ∀ᵐ θ ∂Sg.posterior m, P (θ, m) := by
-  have hP' : MeasurableSet {z : E × E | P z.swap} := measurable_swap hP
-  have h := Measure.ae_compProd_iff (μ := Sg.meanLaw) (κ := Sg.posterior) hP'
-  simp only [Prod.swap_prod_mk] at h
-  rw [← h, Sg.disintegrate,
-    ae_map_iff measurable_swap.aemeasurable hP']
-  simp
-
 end Signal
 
 /-! ### Theorem 6, "if" -/
@@ -136,8 +126,7 @@ theorem optimal_of_condM (hv : IsPayoff M.X v) (hc : ContinuousOn v' M.X) {S : S
     ⟨⟨_, hlip.lipschitzOnWith⟩, hlip.continuous.measurable, hM.le⟩
   refine (Signal.optimal_of_slack hv hsp ?_).1
   -- on the support `p_S` is the tangent at the mean, which averages to `v m`
-  have h := (Signal.ae_iff_ae_posterior (Sg := Sg) Measure.isClosed_support.measurableSet).1
-    Measure.support_mem_ae
+  have h := Sg.ae_ae_posterior (P := (· ∈ Sg.π.support)) Measure.support_mem_ae
   filter_upwards [h, integral_line (v := v) Sg (q := fun x => v' x), Sg.isBelief_meanLaw.mem]
     with m hm hline hmX
   rw [integral_congr_ae (hm.mono fun θ hθ => hM.tight _ hθ), (hline hmX).2]
@@ -320,7 +309,7 @@ lemma tangent_of_mem (hc : ContinuousOn v' M.X) {z : E × E} (hz : z ∈ Sg.π.s
     hcont.preimage_isClosed_of_isClosed (M.isCompact_Ω.isClosed.prod M.isCompact_X.isClosed)
       isClosed_singleton
   obtain ⟨hzm, hz0⟩ := Measure.support_subset_of_isClosed hcl
-    ((Signal.ae_iff_ae_posterior hcl.measurableSet).2 (by
+    ((Sg.ae_iff_ae_posterior hcl.measurableSet).2 (by
       filter_upwards [ae_touch hd hp hslack, Sg.isBelief_meanLaw.mem,
         Sg.ae_isBelief_posterior] with m hm hmX hb
       filter_upwards [hm.2, hb.mem] with θ hθ hθΩ

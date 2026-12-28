@@ -26,7 +26,7 @@ special case of the paper's result, or carries an extra hypothesis, this README 
 | **Dworczak–Kolotilin (2024)** in any dimension: Theorem 1 (moment persuasion), complementary slackness, verification | `MomentSignals.lean` | `MomentPersuasion.Signal.value_le`, `Signal.ae_mean_posterior`, `Signal.value_eq_iff`, `Signal.optimal_of_slack` |
 | **Dworczak–Kolotilin (2024)** in any dimension: Theorem 2 (no gap, an optimal signal exists) and Corollary 1, moment persuasion | `MomentDuality.lean` | `MomentPersuasion.exists_optimal_signal`, `complementary_slackness`, `exists_isStatePrice_le` |
 | **Dworczak–Kolotilin (2024)** in any dimension: Theorem 3 (dual attainment iff bounded steepness) | `MomentAttainment.lean` | `MomentPersuasion.dual_attainment_tfae` |
-| **Dworczak–Kolotilin (2024)** in any dimension: Lemma 7, Theorems 4–5, Corollary 2 (prices for moments) | `MomentLines.lean` | `MomentPersuasion.momentPrice_spec`, `IsStatePrice.exists_line`, `IsStatePrice.exists_line_roof`, `concaveClosure_lip`, `exists_optimal_statePrice`, `optimal_of_momentPrice`, `optimal_of_lines` |
+| **Dworczak–Kolotilin (2024)** in any dimension: Lemma 7, Theorems 4–5, Corollary 2 (prices for moments, with measurable slopes) | `MomentLines.lean`, `MeasurableSlopes.lean` | `MomentPersuasion.momentPrice_spec`, `IsStatePrice.exists_line`, `IsStatePrice.exists_measurable_lines_roof`, `MeanPersuasion.exists_measurable_functional`, `concaveClosure_lip`, `exists_optimal_statePrice`, `optimal_of_momentPrice`, `optimal_of_lines` |
 | **Dworczak–Kolotilin (2024)** in any dimension: Theorem 6, Remark 1 (prices from tangents) | `MomentTangents.lean` | `MomentPersuasion.optimal_iff_condM`, `optimal_iff_maxMoments`, `optimal_of_condM` |
 | **Dworczak–Kolotilin**, continuum of states: weak duality and the verification theorem (sufficiency of complementary slackness) | `MeanPersuasion.lean` | `MeanPersuasion.Signal.value_le`, `Signal.optimal_of_slack`, `full_optimal`, `silent_optimal` |
 | **Dworczak–Kolotilin (2024)**, Theorems 1–2 and Corollary 1, with state prices | `StatePrices.lean` | `MeanPersuasion.Signal.value_le_statePrice`, `exists_optimal_signal_stateValue`, `complementary_slackness` |
@@ -243,14 +243,20 @@ and is worth at least D on every continuous majorant of v, so on v itself by upp
 semicontinuity. Strassen's theorem is not needed.
 
 The other results in any dimension, where the proofs differ from the table above:
-* **Lemma 7** (`IsStatePrice.exists_line`, and `exists_line_roof` for DK's convex roof). Gale's
+* **Lemma 7** (`IsStatePrice.exists_line`, and `exists_measurable_lines_roof` as DK state it). Gale's
   theorem, applied to the cone of finite measures
   ρ on Ω seen through (∫ (ω − x) dρ, −∫ (p − v(x)) dρ).
 * **Theorem 4** (`concaveClosure_lip`). The supremum of the lines of Lemma 7 is an L-Lipschitz state
   price below any given one. So V̂(η) ≤ ∫ p dμ₀ + L d_KR(η, μ₀) for every state price p; take the
   infimum over p.
 * **Corollary 2** (`exists_optimal_statePrice`). Theorems 3 and 4, as in DK.
-* **Theorem 5** (`momentPrice_spec`). As in DK, except for the measurability of q (see Scope).
+* **Measurable slopes** (`MeasurableSlopes.lean`, `IsStatePrice.exists_measurable_lines`). DK project 0
+  onto the convex set of slopes at x and quote the measurable maximum theorem, which Mathlib lacks.
+  Here the slope minimises the energy Σ (r uₙ)², which is weak-* continuous on the ball of the dual
+  and has a unique minimiser on a convex set. A unique minimiser over the sections of a closed set
+  is Borel (`measurable_of_unique_min`): "a closed set C of slopes reaches energy a" is a closed
+  condition on x, and q(x) ∈ C iff this holds for every rational a above the minimum.
+* **Theorem 5** (`momentPrice_spec`, `optimal_of_momentPrice`, `optimal_of_lines`). As in DK.
 * **Theorem 6 and Remark 1** (`optimal_iff_condM`, `optimal_iff_maxMoments`). As in DK, for any
   compact Ω: means of optimal signals lie where the convex roof of an optimal state price touches
   v (`touchSet`), a compact set because beliefs on Ω are weakly compact. The condition that the
@@ -349,17 +355,15 @@ structural results of Sections 4.4–5 (Theorems 7–8, Propositions 1–2).
     * Payoffs must be measurable on the whole space and bounded on X. Theorems 2–3 and the "only
       if" half of Corollary 1 need them upper semicontinuous on X; `test/NonUsc.lean` and
       `test/NoOptimum.lean` give counterexamples to Theorem 2 and Corollary 1 otherwise.
-    * **Theorem 5 (ii): the slopes q are not shown to be measurable**, as DK claim using the
-      measurable maximum theorem. The equality p̄(θ) = v(m) + q(m)(θ − m) is stated for almost every
-      m and almost every θ in the posterior after m, not for π-almost every pair. In this form
-      both directions are proved, with no measurability needed.
+    * In Theorem 5 (ii) and Lemma 7, "q is measurable" means that x ↦ q(x)·y is measurable for every y
+      (weak-* measurability, natural for functionals on a Banach space). In finite dimensions this
+      makes q Borel (`measurable_of_forall_apply`), as DK state.
     * Theorem 5 gives p̄ = p on supp μ₀, and the "only if" halves of Theorem 6 and Remark 1
       assume Ω ⊆ supp μ₀. DK take Ω = supp μ₀ throughout Section 4.
       `test/CounterMoment.lean` shows that Theorem 6 fails without this.
     * In Theorem 6, "continuously differentiable on X" is `HasFDerivWithinAt` within X at every
       point of X, with a derivative norm-continuous on X. X may be larger than conv Ω. For Lipschitz
       or differentiable v, the boundedness part of `IsPayoff` is redundant.
-    * Lemma 7 likewise chooses its slope point by point, not measurably.
     * Theorem 4 is one-sided, for all beliefs η, μ₀ on Ω; swapping them gives the other side.
     * The convex roof and S* are considered at means of beliefs on Ω. In finite dimensions these are
       the points of conv Ω, DK's X (not proved here).
@@ -445,4 +449,5 @@ beats silence), `test/SatMomentPrices.lean` for Theorems 3–6, Corollary 2 and 
 * Doval–Skreta beyond Markov assessments (history-dependent PBE), and the Coasian dynamics.
 * Attainment of the dual beyond Lipschitz V (it can fail for some non-Lipschitz V with prices
   convex on ℝ), e.g. with prices convex on [0, 1] only.
-* Dworczak–Kolotilin: measurable slopes in Theorem 5 (ii) beyond one dimension, payoffs of the whole posterior, and the structural results of their Sections 4.4–5.
+* Dworczak–Kolotilin: payoffs of the whole posterior, and the structural results of their
+  Sections 4.4–5.

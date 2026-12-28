@@ -142,6 +142,23 @@ lemma disintegrate : S.meanLaw ⊗ₘ S.posterior = S.π.map Prod.swap := by
     rw [Measure.fst, Measure.map_map measurable_fst measurable_swap]; rfl]
   exact (S.π.map Prod.swap).disintegrate (S.π.map Prod.swap).condKernel
 
+/-- What holds almost surely holds posterior by posterior. -/
+lemma ae_ae_posterior {P : E × E → Prop} (h : ∀ᵐ z ∂S.π, P z) :
+    ∀ᵐ m ∂S.meanLaw, ∀ᵐ θ ∂S.posterior m, P (θ, m) := by
+  have h' : ∀ᵐ z ∂S.meanLaw ⊗ₘ S.posterior, P z.swap := by
+    rw [S.disintegrate]
+    exact MeasurableEquiv.prodComm.measurableEmbedding.ae_map_iff.2 h
+  exact Measure.ae_ae_of_ae_compProd h'
+
+/-- A measurable condition holds almost surely iff it holds posterior by posterior. -/
+lemma ae_iff_ae_posterior {P : E × E → Prop} (hP : MeasurableSet {z | P z}) :
+    (∀ᵐ z ∂S.π, P z) ↔ ∀ᵐ m ∂S.meanLaw, ∀ᵐ θ ∂S.posterior m, P (θ, m) := by
+  have hP' : MeasurableSet {z : E × E | P z.swap} := measurable_swap hP
+  have h := Measure.ae_compProd_iff (μ := S.meanLaw) (κ := S.posterior) hP'
+  simp only [Prod.swap_prod_mk] at h
+  rw [← h, S.disintegrate, ae_map_iff measurable_swap.aemeasurable hP']
+  simp
+
 /-- Posteriors are beliefs on `Ω`. -/
 lemma ae_isBelief_posterior : ∀ᵐ m ∂S.meanLaw, IsBelief M.Ω (S.posterior m) := by
   have h : ∀ᵐ z ∂S.meanLaw ⊗ₘ S.posterior, z.2 ∈ M.Ω := by

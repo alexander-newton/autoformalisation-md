@@ -29,8 +29,7 @@ lemma meanLaw_eq (S : Signal M) (hS : S.prior = Measure.dirac 0) : ∀ᵐ m ∂S
     have : ∀ᵐ x ∂S.prior, x = 0 := by
       rw [hS]; exact (ae_dirac_iff (measurableSet_singleton 0)).2 rfl
     exact ae_of_ae_map measurable_fst.aemeasurable this
-  have h2 := (Signal.ae_iff_ae_posterior (Sg := S) (P := fun z => z.1 = 0)
-    (measurable_fst (measurableSet_singleton 0))).1 h1
+  have h2 := S.ae_ae_posterior h1
   filter_upwards [h2, S.ae_mean_posterior] with m h hm
   rw [← hm, integral_congr_ae h]; simp
 lemma value_zero (S : Signal M) (hS : S.prior = Measure.dirac 0) : S.value v = 0 := by

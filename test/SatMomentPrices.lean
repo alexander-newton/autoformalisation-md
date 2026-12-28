@@ -90,4 +90,8 @@ theorem rem1 : (full hμ).meanSupport ⊆ maxMoments v v' (full hμ) ∧
 /-- The "if" half of Theorem 6 recovers optimality from condition (M). -/
 theorem converse : (full hμ).IsOptimal v :=
   optimal_of_condM hv hc Signal.meanSupport_subset Signal.meanSupport_nonempty condM_full
+/-- Lemma 7 with Borel slopes. -/
+theorem lem7 : ∃ q : P → StrongDual ℝ P, Measurable q ∧ (∀ x, ‖q x‖ ≤ 2) ∧ ∀ x ∈ M.X, ∀ ν,
+    IsBelief M.Ω ν → v x + q x (∫ ω, ω ∂ν - x) ≤ convexRoof M v (∫ ω, ω ∂ν) :=
+  hprice.exists_measurable_lines_roof hlip
 end
