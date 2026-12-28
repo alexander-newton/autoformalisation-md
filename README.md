@@ -230,12 +230,14 @@ over 1-Lipschitz test functions vanishing at 0 (`krDist`).
 | Theorem 6 (optimal ⇔ condition (M) with S = supp π_X) | `optimal_iff_condM`, `optimal_of_condM` | DK's, using the price for moments of Theorem 5 in place of the convex roof (equal on Ω = X). The tangent step is Fermat's rule along a segment (`tangent_le`). |
 | Remark 1 (the maximal set S* of optimal moments) | `optimal_iff_maxMoments` | DK's. |
 
-**In any dimension** (`MomentDuality.lean`), Theorem 2 has a different and shorter proof than
-either DK's or the one-dimensional one above. Price each test function F on Ω × X at the least
-∫ f dμ₀ − t D over bounds F(θ, m) ≤ f(θ) + h(m)(θ − m) − t v(m) with t ≥ 0, where D is the dual
-value. The price is sublinear, and a linear functional below it (Hahn–Banach) is an optimal
-signal: it is positive, has marginal μ₀, satisfies the martingale constraint, and is worth D.
-Strassen's theorem is not needed.
+**In any dimension** (`MomentDuality.lean`), Theorem 2 has a different proof from
+DK's, and a shorter one than the one-dimensional proof above. Price each test function F on Ω × X
+at the infimum of ∫ f dμ₀ − t D over bounds F(θ, m) ≤ f(θ) + h(m)(θ − m) − t v(m) with t ≥ 0, where D is the dual
+value. The price is finite because every multiplier f bounds a state price (`exists_isStatePrice_le`),
+and it is sublinear, so Hahn–Banach puts a linear functional below it. The functional is positive,
+hence a measure (Riesz–Markov–Kakutani). It has marginal μ₀, satisfies the martingale constraint,
+and is worth at least D on every continuous majorant of v, so on v itself by upper
+semicontinuity. Strassen's theorem is not needed.
 
 Not formalised: the general state spaces of Sections 2–3 (beyond the posterior-mean payoff),
 Theorems 3–6 with multidimensional moments, Lemma 1 (not needed: here V(ν) = v(E_ν ω) directly), and the
@@ -323,7 +325,9 @@ structural results of Sections 4.4–5 (Theorems 7–8, Propositions 1–2).
     A compact Ω inside a compact convex X in a separable Banach space, with DK's martingale
     constraint. Theorems 1–2 and Corollary 1 are proved for payoffs of the posterior mean;
     Theorems 3–6 are not yet done there. Payoffs must be measurable on the whole space and
-    bounded on X, and Theorem 2 needs them upper semicontinuous on X. Corollary 1 is almost
+    bounded on X. Theorem 2 and the "only if" half of Corollary 1 need them upper semicontinuous on
+    X; `test/NonUsc.lean` and `test/NoOptimum.lean` give counterexamples otherwise. The primal is
+    DK's (P_M), over joint laws of (θ, m), not over distributions of posteriors. Corollary 1 is almost
     everywhere in the posterior mean. Ω need not be supp μ₀ (DK's choice).
   * DK's convention is Ω = supp μ₀. Here the state space is [0, 1] and the prior may lack full
     support; state prices are constrained on all beliefs on [0, 1]. Accordingly Theorem 5 says
@@ -398,7 +402,8 @@ Toolchain: Lean `v4.35.0`, Mathlib `v4.35.0`.
 `test/Sat.lean` checks that the hypotheses of the Dworczak–Kolotilin theorems are satisfiable
 (uniform prior, v(x) = x²), and `test/Counter.lean` checks the full-support counterexample for
 Theorem 6. `test/SatMoment.lean` does the same in ℝ² (states on the unit circle, v(x) = ‖x‖²),
-where full disclosure is optimal and strictly beats silence. Run each with `lake env lean test/Sat.lean`.
+where full disclosure is optimal and strictly beats silence. `test/NonUsc.lean` and
+`test/NoOptimum.lean` show what fails without upper semicontinuity. Run each with `lake env lean test/Sat.lean`.
 
 ## Roadmap
 * Doval–Skreta beyond Markov assessments (history-dependent PBE), and the Coasian dynamics.

@@ -1,6 +1,6 @@
 /-
-Moment persuasion in `ℝ²`: the hypotheses of `MechDesign/MomentSignals.lean` are satisfiable, with
-states on the unit circle, and full disclosure strictly beats no disclosure.
+Moment persuasion in `ℝ²`: the hypotheses of `MechDesign/MomentSignals.lean` and
+`MechDesign/MomentDuality.lean` are satisfiable, with states on the unit circle, and full disclosure strictly beats no disclosure.
 -/
 import MechDesign
 open MeasureTheory Set MomentPersuasion

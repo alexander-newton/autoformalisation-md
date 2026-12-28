@@ -3,6 +3,7 @@ Copyright (c) 2026. Released under Apache 2.0 license.
 -/
 import MechDesign.MeanPersuasion
 import MechDesign.Duality
+import MechDesign.MeasureLemmas
 import Mathlib.MeasureTheory.Integral.RieszMarkovKakutani.Real
 import Mathlib.Topology.UnitInterval
 import Mathlib.Topology.ContinuousMap.Compact
@@ -26,8 +27,8 @@ The proof is one separation. In `C([0, 1]) × ℝ` the pairs `(g, t)` with `g < 
 `∫ p dμ < t` for some convex `p` form an open convex set missing `(0, priceValue)`. Pushing the
 set down makes the separating functional positive, so by Riesz–Markov–Kakutani it is a
 probability measure `ν`. The separation inequality says that `ν` is a contraction of `μ`
-on which every continuous `W > V` is worth at least the dual value; the Lipschitz envelopes
-`lipEnv` decrease to `V`, so `V` is too (`le_integral_of_forall_lt`).
+on which every continuous `W > V` is worth at least the dual value, and so is `V`
+(`le_integral_of_forall_lt`).
 -/
 
 open MeasureTheory Set unitInterval CompactlySupported
@@ -344,29 +345,6 @@ lemma functional_spec {Λ : C(I, ℝ) →L[ℝ] ℝ} {D : ℝ}
     linarith
   linarith
 
-/-- **Riesz–Markov–Kakutani on a compact space**: a positive functional on `C(X, ℝ)` is
-integration against a finite measure. -/
-lemma exists_measure_of_pos {X : Type*} [TopologicalSpace X] [CompactSpace X] [T2Space X]
-    [MeasurableSpace X] [BorelSpace X] (Λ : C(X, ℝ) →ₗ[ℝ] ℝ) (hpos : ∀ h, 0 ≤ h → 0 ≤ Λ h) :
-    ∃ π : Measure X, IsFiniteMeasure π ∧ ∀ f : C(X, ℝ), ∫ x, f x ∂π = Λ f := by
-  let Λc : C_c(X, ℝ) →ₚ[ℝ] ℝ :=
-    { toFun g := Λ ⟨g, g.continuous⟩
-      map_add' g g' := by rw [← map_add]; rfl
-      map_smul' k g := by rw [RingHom.id_apply, ← map_smul]; rfl
-      monotone' g g' hgg' := by
-        have := hpos (⟨g', g'.continuous⟩ - ⟨g, g.continuous⟩)
-          (ContinuousMap.le_def.2 fun x => by simpa using hgg' x)
-        rw [map_sub] at this; linarith }
-  exact ⟨RealRMK.rieszMeasure Λc, inferInstance, fun f =>
-    RealRMK.integral_rieszMeasure Λc ⟨f, HasCompactSupport.of_compactSpace _⟩⟩
-
-/-- A finite measure of total integral one is a probability measure. -/
-lemma isProbabilityMeasure_of_integral_one {X : Type*} [MeasurableSpace X] {π : Measure X}
-    [IsFiniteMeasure π] (h : ∫ _, (1 : ℝ) ∂π = 1) : IsProbabilityMeasure π := by
-  rw [integral_const, smul_eq_mul, mul_one] at h
-  exact ⟨by rw [← ENNReal.ofReal_toReal (measure_ne_top _ univ), ← measureReal_def, h,
-    ENNReal.ofReal_one]⟩
-
 /-- **Riesz–Markov–Kakutani on `[0, 1]`**: a positive functional with `Λ 1 = 1` is integration
 against a probability measure on `[0, 1]`. -/
 lemma exists_measure (Λ : C(I, ℝ) →L[ℝ] ℝ) (hpos : ∀ h, 0 ≤ h → 0 ≤ Λ h) (h1 : Λ 1 = 1) :
@@ -382,79 +360,31 @@ lemma exists_measure (Λ : C(I, ℝ) →L[ℝ] ℝ) (hpos : ∀ h, 0 ≤ h → 0
 
 /-! ### Approximating `V` from above -/
 
-/-- The `k`-Lipschitz upper envelope `x ↦ sup_{y ∈ [0, 1]} (V y - k |x - y|)`. -/
-noncomputable def lipEnv (V : ℝ → ℝ) (k x : ℝ) : ℝ := ⨆ y : I, (V y - k * |x - y|)
-
-section lipEnv
-
-variable (hB : ∀ x ∈ Icc (0 : ℝ) 1, V x ≤ B) {k : ℝ} (hk : 0 ≤ k)
-include hB hk
-
-lemma lipEnv_bdd (x : ℝ) : BddAbove (range fun y : I => V y - k * |x - y|) :=
-  ⟨B, by rintro _ ⟨y, rfl⟩; nlinarith [hB y y.2, abs_nonneg (x - y)]⟩
-
-lemma le_lipEnv {x : ℝ} (hx : x ∈ Icc (0 : ℝ) 1) : V x ≤ lipEnv V k x :=
-  le_ciSup_of_le (lipEnv_bdd hB hk x) ⟨x, hx⟩ (by simp)
-
-lemma lipEnv_le (x : ℝ) : lipEnv V k x ≤ B :=
-  ciSup_le fun y => by nlinarith [hB y y.2, abs_nonneg (x - y)]
-
-lemma continuous_lipEnv : Continuous (lipEnv V k) :=
-  (LipschitzWith.of_le_add_mul' k fun x x' => ciSup_le fun y => by
-    -- moving `x` to `x'` costs at most `k |x - x'|`
-    have h₁ : |x' - y| - |x - y| ≤ |x - x'| := by
-      have := abs_sub_abs_le_abs_sub (x' - y) (x - y)
-      rwa [show x' - y - (x - y) = -(x - x') by ring, abs_neg] at this
-    have h := le_ciSup (lipEnv_bdd hB hk x') y
-    rw [Real.dist_eq]
-    nlinarith [mul_le_mul_of_nonneg_left h₁ hk]).continuous
-
-end lipEnv
-
-/-- **The envelopes decrease to an upper semicontinuous `V`.** -/
-lemma tendsto_lipEnv (hB : ∀ x ∈ Icc (0 : ℝ) 1, V x ≤ B) (hVu : UpperSemicontinuous V) {x : ℝ}
-    (hx : x ∈ Icc (0 : ℝ) 1) :
-    Filter.Tendsto (fun n : ℕ => lipEnv V n x) Filter.atTop (nhds (V x)) := by
-  refine tendsto_order.2 ⟨fun a ha => Filter.Eventually.of_forall fun n =>
-    ha.trans_le (le_lipEnv hB n.cast_nonneg hx), fun a ha => ?_⟩
-  -- near `x`, `V` is below `(V x + a) / 2`; far from `x`, the penalty `n |x - y|` wins
-  obtain ⟨δ, hδ, hnear⟩ := Metric.eventually_nhds_iff.1 (hVu x ((V x + a) / 2) (by linarith))
-  filter_upwards [Filter.eventually_ge_atTop ⌈(B - V x) / δ⌉₊] with n hn
-  have hnδ : B - V x ≤ n * δ := by
-    have := (div_le_iff₀ hδ).1 ((Nat.le_ceil _).trans (Nat.cast_le.2 hn)); linarith
-  refine lt_of_le_of_lt (ciSup_le fun y => ?_) (show (V x + a) / 2 < a by linarith)
-  rcases lt_or_ge (dist (y : ℝ) x) δ with h | h
-  · nlinarith [hnear h, abs_nonneg (x - y), (n.cast_nonneg : (0 : ℝ) ≤ n)]
-  · rw [Real.dist_eq, abs_sub_comm] at h
-    nlinarith [hB y y.2, mul_le_mul_of_nonneg_left h n.cast_nonneg]
-
 /-- **Testing on continuous majorants**: if every continuous `W > V` on `[0, 1]` has
-`∫ W dν ≥ D`, then `∫ V dν ≥ D`, for bounded upper semicontinuous `V`. Test the envelopes
-`lipEnv V n + 1 / (n + 1)`, which decrease to `V`, and pass to the limit. -/
+`∫ W dν ≥ D`, then `∫ V dν ≥ D`, for bounded upper semicontinuous `V`. This is
+`le_integral_of_forall_continuous` on the compact space `[0, 1]`, with room `ε` to spare. -/
 lemma le_integral_of_forall_lt {ν : Measure ℝ} [IsProbabilityMeasure ν]
     (hν : ∀ᵐ x ∂ν, x ∈ Icc (0 : ℝ) 1) (hV : IsPayoff V) (hVu : UpperSemicontinuous V) {D : ℝ}
     (h : ∀ W, Continuous W → (∀ x ∈ Icc (0 : ℝ) 1, V x < W x) → D ≤ ∫ x, W x ∂ν) :
     D ≤ ∫ x, V x ∂ν := by
   obtain ⟨B, hB⟩ := hV.bdd
-  have hB' : ∀ x ∈ Icc (0 : ℝ) 1, V x ≤ B := fun x hx => (le_abs_self _).trans (hB x hx)
-  set W : ℕ → ℝ → ℝ := fun n x => lipEnv V n x + 1 / (n + 1)
-  have hε : ∀ n : ℕ, 0 < 1 / ((n : ℝ) + 1) ∧ 1 / ((n : ℝ) + 1) ≤ 1 := fun n =>
-    ⟨by positivity, by rw [div_le_one (by positivity)]; linarith [n.cast_nonneg (α := ℝ)]⟩
-  have hWc : ∀ n, Continuous (W n) := fun n =>
-    (continuous_lipEnv hB' n.cast_nonneg).add continuous_const
-  -- `V < W n ≤ B + 1` on `[0, 1]`, and `W n → V`
-  have hlt : ∀ n, ∀ x ∈ Icc (0 : ℝ) 1, V x < W n x := fun n x hx => by
-    linarith [le_lipEnv hB' n.cast_nonneg hx, (hε n).1]
-  have hlim := tendsto_integral_of_dominated_convergence (μ := ν) (F := W) (fun _ => B + 1)
-    (fun n => (hWc n).aestronglyMeasurable) (integrable_const _) (fun n => by
-      filter_upwards [hν] with x hx
-      rw [Real.norm_eq_abs, abs_le]
-      constructor <;> linarith [hlt n x hx, (abs_le.1 (hB x hx)).1,
-        lipEnv_le hB' (k := n) n.cast_nonneg x, (hε n).2])
-    (by filter_upwards [hν] with x hx
-        simpa only [W, add_zero] using
-          (tendsto_lipEnv hB' hVu hx).add tendsto_one_div_add_atTop_nhds_zero_nat)
-  exact ge_of_tendsto' hlim fun n => h _ (hWc n) (hlt n)
+  -- `ν` as a measure on the compact space `[0, 1]`
+  have hI : ∀ f : ℝ → ℝ, ∫ x : I, f x ∂(ν.comap (↑)) = ∫ x, f x ∂ν := fun f => by
+    rw [integral_subtype_comap measurableSet_Icc, Measure.restrict_eq_self_of_ae_mem hν]
+  have : IsFiniteMeasure (ν.comap ((↑) : I → ℝ)) := ⟨by
+    rw [(MeasurableEmbedding.subtype_coe measurableSet_Icc).comap_apply]
+    exact measure_lt_top _ _⟩
+  rw [← hI]
+  refine le_integral_of_forall_continuous (v := fun x : I => V x)
+    (hVu.comp continuous_subtype_val) (fun x => hB x x.2) fun W hW => ?_
+  refine le_of_forall_pos_le_add fun ε hε => ?_
+  have hWc : Continuous fun x : ℝ => W (projIcc 0 1 zero_le_one x) := by fun_prop
+  have := h (fun x => W (projIcc 0 1 zero_le_one x) + ε) (hWc.add continuous_const)
+    fun x hx => by
+      have := hW ⟨x, hx⟩
+      rw [projIcc_of_mem _ hx]; linarith
+  rw [integral_add (integrable_of_mem hν (.of_continuous hWc)) (integrable_const _), ← hI] at this
+  simpa using this
 
 /-- **Strong duality** (Kolotilin 2018; Dworczak–Martini 2019; Dworczak–Kolotilin 2024). With
 a bounded upper semicontinuous payoff, some distribution of posterior means is optimal, and its

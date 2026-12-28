@@ -183,43 +183,27 @@ theorem exists_coupling_functional (hμ : ∀ᵐ θ ∂μ, θ ∈ Icc (0 : ℝ) 
 
 /-! ### From continuous to measurable test functions -/
 
-/-- The weight `q z` clipped to `[0, 1]`, as a density. -/
-noncomputable def clip01 (q : ℝ × ℝ → ℝ) (z : ℝ × ℝ) : NNReal :=
-  ⟨projIcc 0 1 zero_le_one (q z), (projIcc 0 1 zero_le_one (q z)).2.1⟩
-
-/-- The law of `m` weighted by `q`: `∫ g dρ = ∫ q z g(m) dπ`. -/
-noncomputable def weighted (π : Measure (ℝ × ℝ)) (q : ℝ × ℝ → ℝ) : Measure ℝ :=
-  (π.withDensity fun z => clip01 q z).map Prod.snd
-
-lemma integral_weighted {π : Measure (ℝ × ℝ)} {q : ℝ × ℝ → ℝ} (hq : Continuous q)
-    (hmem : ∀ᵐ z ∂π, q z ∈ Icc (0 : ℝ) 1) {g : ℝ → ℝ} (hg : Measurable g) :
-    ∫ m, g m ∂(weighted π q) = ∫ z, q z * g z.2 ∂π := by
-  have hc : Measurable (clip01 q) :=
-    (continuous_subtype_val.comp (continuous_projIcc.comp hq)).measurable.subtype_mk
-  rw [weighted, integral_map measurable_snd.aemeasurable hg.aestronglyMeasurable,
-    integral_withDensity_eq_integral_smul hc]
-  refine integral_congr_ae (hmem.mono fun z hz => ?_)
-  simp [clip01, projIcc_of_mem _ hz]; rfl
-
-instance {π : Measure (ℝ × ℝ)} [IsFiniteMeasure π] (q : ℝ × ℝ → ℝ) :
-    IsFiniteMeasure (weighted π q) := by
-  have : IsFiniteMeasure (π.withDensity fun z => clip01 q z) :=
-    isFiniteMeasure_withDensity <| ne_top_of_le_ne_top (measure_ne_top π univ) <|
-      (lintegral_mono fun z => ENNReal.coe_le_one_iff.2 (projIcc 0 1 zero_le_one (q z)).2.2).trans
-        (by simp)
-  unfold weighted; infer_instance
-
 /-- **The mean condition on continuous test functions suffices**: the two weighted laws of
 `m` agree on bounded continuous functions, hence as measures. -/
 lemma mean_eq_of_continuous {π : Measure (ℝ × ℝ)} [IsFiniteMeasure π]
     (h1 : ∀ᵐ z ∂π, z.1 ∈ Icc (0 : ℝ) 1) (h2 : ∀ᵐ z ∂π, z.2 ∈ Icc (0 : ℝ) 1)
     (h : ∀ g : ℝ →ᵇ ℝ, ∫ z, z.1 * g z.2 ∂π = ∫ z, z.2 * g z.2 ∂π) {g : ℝ → ℝ}
     (hg : Measurable g) : ∫ z, z.1 * g z.2 ∂π = ∫ z, z.2 * g z.2 ∂π := by
-  have he : weighted π Prod.fst = weighted π Prod.snd :=
+  -- on `[0, 1]` both weights are nonnegative and integrable
+  have hw : ∀ q : ℝ × ℝ → ℝ, Continuous q → (∀ᵐ z ∂π, q z ∈ Icc (0 : ℝ) 1) →
+      0 ≤ᵐ[π] q ∧ Integrable q π := fun q hq hm => ⟨hm.mono fun z hz => hz.1,
+    (integrable_const 1).mono' hq.measurable.aestronglyMeasurable
+      (hm.mono fun z hz => abs_le.2 ⟨by linarith [hz.1], hz.2⟩)⟩
+  obtain ⟨hp1, hi1⟩ := hw _ continuous_fst h1
+  obtain ⟨hp2, hi2⟩ := hw _ continuous_snd h2
+  have := isFiniteMeasure_weightedLaw (s := Prod.snd) hi1
+  have := isFiniteMeasure_weightedLaw (s := Prod.snd) hi2
+  have he : weightedLaw π Prod.snd Prod.fst = weightedLaw π Prod.snd Prod.snd :=
     ext_of_forall_integral_eq_of_IsFiniteMeasure fun f => by
-      rw [integral_weighted continuous_fst h1 f.continuous.measurable,
-        integral_weighted continuous_snd h2 f.continuous.measurable, h f]
-  rw [← integral_weighted continuous_fst h1 hg, ← integral_weighted continuous_snd h2 hg, he]
+      rw [integral_weightedLaw measurable_snd measurable_fst hp1 f.continuous.measurable,
+        integral_weightedLaw measurable_snd measurable_snd hp2 f.continuous.measurable, h f]
+  rw [← integral_weightedLaw measurable_snd measurable_fst hp1 hg,
+    ← integral_weightedLaw measurable_snd measurable_snd hp2 hg, he]
 
 /-! ### The signal -/
 
