@@ -72,4 +72,10 @@ theorem full_opt : (∀ S' : Signal M, S'.prior = μ → S'.value v ≤ (full h�
 theorem strict : (silent hμ).value v < (full hμ).value v ∧ (silent hμ).prior = (full hμ).prior :=
   ⟨by rw [silent_zero, full_one]; norm_num, by rw [silent_prior, full_prior]⟩
 
+
+/-- Theorem 2 applies, and full disclosure attains the dual value. -/
+theorem full_dual : (full hμ).value v = stateValue M v μ := by
+  have hc : UpperSemicontinuousOn v M.X := hlip.continuousOn.upperSemicontinuousOn
+  obtain ⟨S, hS, hopt, hval⟩ := exists_optimal_signal hμ hv hc
+  exact le_antisymm (hval ▸ hopt _ (full_prior hμ)) (hval ▸ full_opt.1 S hS)
 end

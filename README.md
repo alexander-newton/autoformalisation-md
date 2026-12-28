@@ -24,6 +24,7 @@ special case of the paper's result, or carries an extra hypothesis, this README 
 | **Strassen (1965) on [0, 1]**: every distribution of posterior means comes from a signal; an optimal signal exists | `Strassen.lean` | `MeanPersuasion.PosteriorMeans.exists_signal`, `exists_optimal_signal` |
 | **The best price exists** for Lipschitz V (dual attainment; the one-dimensional case of Dworczak–Kolotilin 2024, Corollary 2 and Theorem 5) | `PriceAttainment.lean` | `MeanPersuasion.exists_optimal_price` |
 | **Dworczak–Kolotilin (2024)** in any dimension: Theorem 1 (moment persuasion), complementary slackness, verification | `MomentSignals.lean` | `MomentPersuasion.Signal.value_le`, `Signal.ae_mean_posterior`, `Signal.value_eq_iff`, `Signal.optimal_of_slack` |
+| **Dworczak–Kolotilin (2024)** in any dimension: Theorem 2 (no gap, an optimal signal exists) and Corollary 1, moment persuasion | `MomentDuality.lean` | `MomentPersuasion.exists_optimal_signal`, `complementary_slackness`, `exists_isStatePrice_le` |
 | **Dworczak–Kolotilin**, continuum of states: weak duality and the verification theorem (sufficiency of complementary slackness) | `MeanPersuasion.lean` | `MeanPersuasion.Signal.value_le`, `Signal.optimal_of_slack`, `full_optimal`, `silent_optimal` |
 | **Dworczak–Kolotilin (2024)**, Theorems 1–2 and Corollary 1, with state prices | `StatePrices.lean` | `MeanPersuasion.Signal.value_le_statePrice`, `exists_optimal_signal_stateValue`, `complementary_slackness` |
 | **Dworczak–Kolotilin (2024)**, Theorem 3: dual attainment iff bounded steepness | `DualAttainment.lean` | `MeanPersuasion.dual_attainment_tfae`, `gale` |
@@ -229,8 +230,15 @@ over 1-Lipschitz test functions vanishing at 0 (`krDist`).
 | Theorem 6 (optimal ⇔ condition (M) with S = supp π_X) | `optimal_iff_condM`, `optimal_of_condM` | DK's, using the price for moments of Theorem 5 in place of the convex roof (equal on Ω = X). The tangent step is Fermat's rule along a segment (`tangent_le`). |
 | Remark 1 (the maximal set S* of optimal moments) | `optimal_iff_maxMoments` | DK's. |
 
+**In any dimension** (`MomentDuality.lean`), Theorem 2 has a different and shorter proof than
+either DK's or the one-dimensional one above. Price each test function F on Ω × X at the least
+∫ f dμ₀ − t D over bounds F(θ, m) ≤ f(θ) + h(m)(θ − m) − t v(m) with t ≥ 0, where D is the dual
+value. The price is sublinear, and a linear functional below it (Hahn–Banach) is an optimal
+signal: it is positive, has marginal μ₀, satisfies the martingale constraint, and is worth D.
+Strassen's theorem is not needed.
+
 Not formalised: the general state spaces of Sections 2–3 (beyond the posterior-mean payoff),
-Theorems 2–6 with multidimensional moments, Lemma 1 (not needed: here V(ν) = v(E_ν ω) directly), and the
+Theorems 3–6 with multidimensional moments, Lemma 1 (not needed: here V(ν) = v(E_ν ω) directly), and the
 structural results of Sections 4.4–5 (Theorems 7–8, Propositions 1–2).
 
 ## Scope (read before citing)
@@ -310,13 +318,13 @@ structural results of Sections 4.4–5 (Theorems 7–8, Propositions 1–2).
     it follows from the mean condition (checked in the red-team audit, not in the library).
 * **Dworczak–Kolotilin (2024)** (`StatePrices.lean`, `DualAttainment.lean`,
   `MomentPrices.lean`, `TangentPrices.lean`).
-  * Only the moment case V(ν) = v(E_ν ω). Theorems 2–6 are one-dimensional, Ω = X = [0, 1].
-  * **Any dimension** (`MomentSignals.lean`, namespace `MomentPersuasion`) is a first stage. It has
-    a compact Ω inside a compact convex X in a separable Banach space, with DK's martingale
-    constraint. It proves Theorem 1 for payoffs of the posterior mean, its equality case, and the
-    "if" half of Corollary 1. Not yet done: Theorems 2–6 and the "only if" half of Corollary 1,
-    which needs Theorem 2. Payoffs must be measurable on the whole space and bounded on X. Ω need
-    not be supp μ₀ (DK's choice).
+  * Only the moment case V(ν) = v(E_ν ω). Theorems 3–6 are one-dimensional, Ω = X = [0, 1].
+  * **Any dimension** (`MomentSignals.lean`, `MomentDuality.lean`, namespace `MomentPersuasion`).
+    A compact Ω inside a compact convex X in a separable Banach space, with DK's martingale
+    constraint. Theorems 1–2 and Corollary 1 are proved for payoffs of the posterior mean;
+    Theorems 3–6 are not yet done there. Payoffs must be measurable on the whole space and
+    bounded on X, and Theorem 2 needs them upper semicontinuous on X. Corollary 1 is almost
+    everywhere in the posterior mean. Ω need not be supp μ₀ (DK's choice).
   * DK's convention is Ω = supp μ₀. Here the state space is [0, 1] and the prior may lack full
     support; state prices are constrained on all beliefs on [0, 1]. Accordingly Theorem 5 says
     p̄ = p on supp μ₀ (DK: on Ω), and the "only if" directions of Theorem 6 and Remark 1 assume
@@ -396,5 +404,5 @@ where full disclosure is optimal and strictly beats silence. Run each with `lake
 * Doval–Skreta beyond Markov assessments (history-dependent PBE), and the Coasian dynamics.
 * Attainment of the dual beyond Lipschitz V (it can fail for some non-Lipschitz V with prices
   convex on ℝ), e.g. with prices convex on [0, 1] only.
-* Dworczak–Kolotilin beyond one dimension: Theorems 2–6 with multidimensional moments (Theorem 1
-  is done), payoffs of the whole posterior, and the structural results of their Sections 4.4–5.
+* Dworczak–Kolotilin beyond one dimension: Theorems 3–6 with multidimensional moments (Theorems
+  1–2 and Corollary 1 are done), payoffs of the whole posterior, and the structural results of their Sections 4.4–5.
