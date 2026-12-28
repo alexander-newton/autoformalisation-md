@@ -18,3 +18,5 @@ import MechDesign.MomentPrices
 import MechDesign.TangentPrices
 import MechDesign.MomentSignals
 import MechDesign.MomentDuality
+import MechDesign.MomentAttainment
+import MechDesign.MomentLines
