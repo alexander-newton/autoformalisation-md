@@ -3,30 +3,37 @@ Copyright (c) 2026. Released under Apache 2.0 license.
 -/
 import MechDesign.MomentLines
 import MechDesign.TangentPrices
+import Mathlib.MeasureTheory.Measure.Prokhorov
 
 /-!
 # Dworczak–Kolotilin (2024), Theorem 6 and Remark 1, in any dimension
 
 Let `v` be continuously differentiable on the convex set `X` of moments, with derivative `v'`. For
-a set `S` of moments, `tangentPrice v v' S` is DK's `p_S`, the upper envelope of the tangents to
-`v` at the points of `S`. **Condition (M)** (`CondM`) for a signal has two parts:
-* `p_S` is above `v`. DK extend `p_S` from `Ω` to `X` by its *convex roof* `x ↦ inf ∫ p_S dν` over
-  beliefs `ν` with mean `x` (`convexRoof`), and ask that the roof be above `v`. That says exactly
-  `v(E_ν ω) ≤ ∫ p_S dν` for every belief `ν` (`forall_belief_iff_le_convexRoof`), which is how
-  we state it.
+a set `S` of moments, `tangentPrice v v' S` is DK's `p_S` on the states: the upper envelope of the
+tangents to `v` at the points of `S`. DK extend it to moments by its convex roof (`convexRoof`).
+**Condition (M)** (`CondM`) for a signal has two parts:
+* the roof of `p_S` is above `v`. That says exactly `v(E_ν ω) ≤ ∫ p_S dν` for every belief `ν`
+  (`forall_belief_iff_le_convexRoof`), which is how we state it;
 * `p_S(θ) = v m + v'(m)(θ - m)` at every pair `(θ, m)` in the support of the signal.
 
 * **Theorem 6** (`optimal_iff_condM`): for a prior of full support on `Ω`, a signal is optimal iff
   (M) holds with `S` the support of its posterior means.
-* **Remark 1** (`optimal_iff_maxMoments`), when `Ω = X`: given one optimal signal `π*`, a signal
-  is optimal iff its means lie in `S* = {x | p_{supp π*_X}(x) = v x}` and (M) holds with `S*`.
+* **Remark 1** (`optimal_iff_maxMoments`): given one optimal signal `π*`, a signal is optimal iff
+  its means lie in `S*`, where the roof of `p_{supp π*_X}` touches `v`, and (M) holds with `S*`.
+
+The "if" halves hold for any prior. The "only if" halves need full support, as in DK, who take
+`Ω = supp μ₀`. For `Ω = X` a ball, prior `δ₀` and `v = ‖·‖²`, every signal is optimal but (M) fails
+(`test/CounterMoment.lean`).
 
 **Proof, following DK (Appendix A.8).** *If*: `p_S` is a state price, exactly covering `v` at
-almost every posterior, because tangents average to `v m`. *Only if*: every optimal signal pays in
-full the price for moments `pM` of Theorem 5. So `pM` touches `v` at almost every mean `m`. The
-tangent at `m` then lies below `pM` (`tangent_le`) and averages to `v m`, as `pM` does, so almost
-every state after `m` lies on it. These are closed conditions, so they hold on the supports. Full
-support pairs every state with a mean, so `p_S = pM` on `Ω`.
+almost every posterior, because tangents average to `v m`. *Only if*: let `p` be an optimal state
+price. Every optimal signal pays its full cost, so almost every mean lies in the set where the roof
+of `p` touches `v` (`touchSet`). That set is compact, because beliefs on `Ω` are weakly compact, so
+it contains the support of the means. At a touching point the tangent to `v` lies below `p`
+(`tangent_le`): move weight `t` from the belief to a state, and differentiate at `t = 0`. The
+tangent averages to `v m`, as `p` does, so almost every state after `m` lies on it, and by
+continuity so does every pair in the support. Full support pairs every state with a mean, so
+`p_S = p` on `Ω`.
 -/
 
 open MeasureTheory Set ProbabilityTheory
@@ -36,41 +43,21 @@ namespace MomentPersuasion
 set_option linter.unusedSectionVars false
 
 variable {E : Type*} [MeasurableSpace E] [NormedAddCommGroup E] [NormedSpace ℝ E]
-  [BorelSpace E] [CompleteSpace E] [SecondCountableTopology E] {M : Setting E} {v : E → ℝ}
+  [BorelSpace E] [CompleteSpace E] [SecondCountableTopology E] {M : Setting E} {v p : E → ℝ}
   {v' : E → StrongDual ℝ E}
 
 /-! ### Tangent prices and condition (M) -/
 
-/-- DK's `p_S`: the upper envelope of the tangents to `v` at the points of `S`. -/
+/-- DK's `p_S` on the states: the upper envelope of the tangents to `v` at the points of `S`. -/
 noncomputable def tangentPrice (v : E → ℝ) (v' : E → StrongDual ℝ E) (S : Set E) : E → ℝ :=
   lineSup S v fun x => v' x
 
-/-- The **convex roof** of a price on the states (DK's extension to moments): the infimum of its
-expected value over beliefs with a given mean. -/
-noncomputable def convexRoof (M : Setting E) (p : E → ℝ) (x : E) : ℝ :=
-  ⨅ ν : {ν : Measure E // IsBelief M.Ω ν ∧ ∫ ω, ω ∂ν = x}, ∫ ω, p ω ∂ν.1
-
-/-- DK's **condition (M)** for a signal and a set `S` of moments. -/
+/-- DK's **condition (M)** for a signal and a set `S` of moments: `p_S` covers `v` at every belief
+(its convex roof is above `v`), and is tight on the tangent at every pair in the support. -/
 structure CondM (M : Setting E) (v : E → ℝ) (v' : E → StrongDual ℝ E) (S : Set E)
     (Sg : Signal M) : Prop where
   le : ∀ ν, IsBelief M.Ω ν → v (∫ x, x ∂ν) ≤ ∫ x, tangentPrice v v' S x ∂ν
   tight : ∀ z ∈ Sg.π.support, tangentPrice v v' S z.1 = v z.2 + v' z.2 (z.1 - z.2)
-
-/-- **`p` covers `v` at every belief iff its convex roof is above `v`** at every mean of a
-belief. -/
-lemma forall_belief_iff_le_convexRoof {p : E → ℝ} (hp : IsPayoff M.Ω p) :
-    (∀ ν, IsBelief M.Ω ν → v (∫ x, x ∂ν) ≤ ∫ x, p x ∂ν) ↔
-      ∀ ν, IsBelief M.Ω ν → v (∫ x, x ∂ν) ≤ convexRoof M p (∫ x, x ∂ν) := by
-  obtain ⟨B, hB⟩ := hp.bdd
-  refine ⟨fun h ν hν => ?_, fun h ν hν => (h ν hν).trans (ciInf_le
-    (f := fun ν' : {ν' : Measure E // IsBelief M.Ω ν' ∧ ∫ ω, ω ∂ν' = ∫ ω, ω ∂ν} => ∫ ω, p ω ∂ν'.1)
-    ⟨-B, ?_⟩ ⟨ν, hν, rfl⟩)⟩
-  · have : Nonempty {ν' : Measure E // IsBelief M.Ω ν' ∧ ∫ ω, ω ∂ν' = ∫ ω, ω ∂ν} := ⟨⟨ν, hν, rfl⟩⟩
-    exact le_ciInf fun ν' => (congrArg v ν'.2.2).symm.trans_le (h _ ν'.2.1)
-  · rintro _ ⟨ν', rfl⟩
-    have := ν'.2.1.isProb
-    simpa using integral_mono_ae (integrable_const (-B)) (hp.integrable ν'.2.1)
-      (ν'.2.1.mem.mono fun x hx => (abs_le.1 (hB x hx)).1)
 
 /-! ### Supports -/
 
@@ -88,22 +75,16 @@ lemma meanSupport_nonempty : Sg.meanSupport.Nonempty :=
   Measure.nonempty_support (IsProbabilityMeasure.ne_zero _)
 
 /-- A pair in the support of the signal has its mean in the support of the means. -/
-lemma snd_mem_meanSupport {z : E × E} (hz : z ∈ Sg.π.support) : z.2 ∈ Sg.meanSupport := by
-  rw [meanSupport, Measure.mem_support_iff_forall] at *
-  exact fun U hU => (hz _ (continuous_snd.continuousAt.preimage_mem_nhds hU)).trans_le
-    (Measure.le_map_apply measurable_snd.aemeasurable U)
+lemma snd_mem_meanSupport {z : E × E} (hz : z ∈ Sg.π.support) : z.2 ∈ Sg.meanSupport :=
+  MeanPersuasion.mem_support_map continuous_snd measurable_snd hz
 
 /-- **Every state in the support of the prior is paired with some mean in the support of the
-signal**: the support is compact, so its projection is closed, and it has full measure. -/
+signal.** -/
 lemma exists_mem_support {θ : E} (hθ : θ ∈ Sg.prior.support) : ∃ m, (θ, m) ∈ Sg.π.support := by
-  have hK : IsCompact (Prod.fst '' Sg.π.support) :=
+  obtain ⟨z, hz, rfl⟩ := MeanPersuasion.exists_mem_support_map continuous_fst measurable_fst
     ((M.isCompact_Ω.prod M.isCompact_X).of_isClosed_subset Measure.isClosed_support
       (Measure.support_subset_of_isClosed (M.isCompact_Ω.isClosed.prod M.isCompact_X.isClosed)
-        (Sg.state_mem.and Sg.mean_mem))).image continuous_fst
-  have hae : Prod.fst '' Sg.π.support ∈ ae Sg.prior := by
-    rw [prior, mem_ae_iff, Measure.map_apply measurable_fst hK.isClosed.isOpen_compl.measurableSet]
-    exact measure_mono_null (fun z hz hzs => hz ⟨z, hzs, rfl⟩) Measure.measure_compl_support
-  obtain ⟨z, hz, rfl⟩ := Measure.support_subset_of_isClosed hK.isClosed hae hθ
+        (Sg.state_mem.and Sg.mean_mem))) hθ
   exact ⟨z.2, hz⟩
 
 /-- A measurable condition holds almost surely iff it holds posterior by posterior. -/
@@ -130,7 +111,7 @@ lemma exists_slope_bound (hc : ContinuousOn v' M.X) : ∃ L : NNReal, ∀ x ∈ 
 every posterior. -/
 theorem optimal_of_condM (hv : IsPayoff M.X v) (hc : ContinuousOn v' M.X) {S : Set E}
     (hS : S ⊆ M.X) (hne : S.Nonempty) {Sg : Signal M} (hM : CondM M v v' S Sg) :
-    ∀ S' : Signal M, S'.prior = Sg.prior → S'.value v ≤ Sg.value v := by
+    Sg.IsOptimal v := by
   obtain ⟨L, hL⟩ := exists_slope_bound hc
   have hlip := lipschitzWith_lineSup hS hv (q := fun x => v' x) (fun x => hL x (hS x.2)) hne
   have hsp : IsStatePrice M v (tangentPrice v v' S) :=
@@ -143,172 +124,277 @@ theorem optimal_of_condM (hv : IsPayoff M.X v) (hc : ContinuousOn v' M.X) {S : S
     with m hm hline hmX
   rw [integral_congr_ae (hm.mono fun θ hθ => hM.tight _ hθ), (hline hmX).2]
 
-/-! ### Theorem 6, "only if" -/
+/-! ### Where the roof of a price touches `v` -/
 
-/-- **A tangent below a convex majorant**: if a convex `pM ≥ v` on `X` touches `v` at `x`, the
-tangent to `v` at `x` stays below `pM` on `X`. Restrict to the segment from `x` to `y`. -/
-lemma tangent_le {pM : E → ℝ} (hconv : ConvexOn ℝ univ pM) (hle : ∀ x ∈ M.X, v x ≤ pM x) {x : E}
-    (hx : x ∈ M.X) (hd : HasFDerivWithinAt v (v' x) M.X x) (htouch : pM x = v x) {y : E}
-    (hy : y ∈ M.X) : v x + v' x (y - x) ≤ pM y := by
-  set γ : ℝ → E := fun t => x + t • (y - x)
-  have hγ : MapsTo γ (Icc 0 1) M.X := fun t ht => M.convex_X.add_smul_sub_mem hx hy ht
-  have hγd : HasDerivWithinAt γ (y - x) (Icc 0 1) 0 := by
-    have := ((hasDerivWithinAt_id (0 : ℝ) (Icc 0 1)).smul_const (y - x)).const_add x
+/-- The **touching set** of a state price, DK's `Š`: the moments `x` at which some belief with
+mean `x` costs exactly `v x`. Equivalently, the convex roof of `p` equals `v`
+(`mem_touchSet_iff`). -/
+def touchSet (M : Setting E) (v p : E → ℝ) : Set E :=
+  {x | ∃ ν, IsBelief M.Ω ν ∧ ∫ ω, ω ∂ν = x ∧ ∫ ω, p ω ∂ν = v x}
+
+lemma touchSet_subset : touchSet M v p ⊆ M.X := by
+  rintro _ ⟨ν, hν, rfl, -⟩; exact M.mean_mem hν
+
+section compact
+
+/-- A probability measure on the compact space `Ω`, as a belief on `E`. -/
+lemma isBelief_map (κ : ProbabilityMeasure M.Ω) :
+    IsBelief M.Ω ((κ : Measure M.Ω).map (↑)) :=
+  ⟨inferInstance,
+    (ae_map_iff measurable_subtype_coe.aemeasurable M.isCompact_Ω.measurableSet).2
+      (ae_of_all _ fun x => x.2)⟩
+
+lemma integral_map_val (κ : ProbabilityMeasure M.Ω) {G : Type*} [NormedAddCommGroup G]
+    [NormedSpace ℝ G] (f : E → G) :
+    ∫ ω, f ω ∂((κ : Measure M.Ω).map (↑)) = ∫ θ : M.Ω, f θ ∂(κ : Measure M.Ω) :=
+  (MeasurableEmbedding.subtype_coe M.isCompact_Ω.measurableSet).integral_map f
+
+/-- Every belief comes from a probability measure on `Ω`. -/
+lemma exists_eq_map {ν : Measure E} (hν : IsBelief M.Ω ν) :
+    ∃ κ : ProbabilityMeasure M.Ω, (κ : Measure M.Ω).map (↑) = ν :=
+  ⟨⟨onStates M ν, isProbabilityMeasure_onStates hν⟩, map_onStates hν⟩
+
+/-- Expectations of functions continuous on `Ω` are weakly continuous in the belief. -/
+lemma continuous_integral {f : E → ℝ} (hf : ContinuousOn f M.Ω) :
+    Continuous fun κ : ProbabilityMeasure M.Ω => ∫ θ : M.Ω, f θ ∂(κ : Measure M.Ω) :=
+  ProbabilityMeasure.continuous_integral_boundedContinuousFunction
+    (BoundedContinuousFunction.mkOfCompact ⟨_, hf.domRestrict⟩)
+
+/-- A belief has mean `x` iff every linear functional averages to its value at `x`. -/
+lemma mean_eq_iff (κ : ProbabilityMeasure M.Ω) (x : E) :
+    ∫ ω, ω ∂((κ : Measure M.Ω).map (↑)) = x ↔
+      ∀ φ : StrongDual ℝ E, ∫ θ : M.Ω, φ θ ∂(κ : Measure M.Ω) = φ x := by
+  have hφ : ∀ φ : StrongDual ℝ E, ∫ θ : M.Ω, φ θ ∂(κ : Measure M.Ω) =
+      φ (∫ ω, ω ∂((κ : Measure M.Ω).map (↑))) := fun φ => by
+    rw [← φ.integral_comp_comm ((isBelief_map κ).integrable_id M.isCompact_Ω), integral_map_val]
+  simp_rw [hφ]
+  exact ⟨fun h φ => by rw [h], fun h =>
+    (SeparatingDual.eq_iff_forall_dual_eq (R := ℝ)).2 h⟩
+
+/-- **The touching set is compact**: it is the image of a closed set of pairs (belief, mean), and
+beliefs on `Ω` are weakly compact. -/
+lemma isCompact_touchSet (hv : ContinuousOn v M.X) (hp : ContinuousOn p M.Ω) :
+    IsCompact (touchSet M v p) := by
+  set K : Set (ProbabilityMeasure M.Ω × M.X) :=
+    {z | (∀ φ : StrongDual ℝ E, ∫ θ : M.Ω, φ θ ∂(z.1 : Measure M.Ω) = φ z.2) ∧
+      ∫ θ : M.Ω, p θ ∂(z.1 : Measure M.Ω) = v z.2}
+  have hK : IsClosed K := by
+    refine IsClosed.and ?_ (isClosed_eq ((continuous_integral hp).comp continuous_fst)
+      (hv.domRestrict.comp continuous_snd))
+    simp only [ofPred_forall]
+    exact isClosed_iInter fun φ => isClosed_eq
+      ((continuous_integral φ.continuous.continuousOn).comp continuous_fst) (by fun_prop)
+  convert hK.isCompact.image (continuous_subtype_val.comp continuous_snd) using 1
+  ext x
+  constructor
+  · rintro ⟨ν, hν, rfl, hpν⟩
+    obtain ⟨κ, rfl⟩ := exists_eq_map hν
+    rw [integral_map_val] at hpν
+    exact ⟨(κ, ⟨_, M.mean_mem hν⟩), ⟨(mean_eq_iff κ _).1 rfl, hpν⟩, rfl⟩
+  · rintro ⟨⟨κ, x⟩, ⟨h1, h2⟩, rfl⟩
+    exact ⟨_, isBelief_map κ, (mean_eq_iff κ _).2 h1, (integral_map_val κ p).trans h2⟩
+
+/-- **The convex roof is attained**: the beliefs with a given mean form a compact set. -/
+lemma exists_eq_convexRoof (hp : ContinuousOn p M.Ω) {ν : Measure E} (hν : IsBelief M.Ω ν) :
+    ∃ ν', IsBelief M.Ω ν' ∧ ∫ ω, ω ∂ν' = ∫ ω, ω ∂ν ∧
+      ∫ ω, p ω ∂ν' ≤ convexRoof M p (∫ ω, ω ∂ν) := by
+  set x := ∫ ω, ω ∂ν
+  obtain ⟨κ₀, hκ₀⟩ := exists_eq_map hν
+  have hcl : IsClosed {κ : ProbabilityMeasure M.Ω |
+      ∀ φ : StrongDual ℝ E, ∫ θ : M.Ω, φ θ ∂(κ : Measure M.Ω) = φ x} := by
+    simp only [ofPred_forall]
+    exact isClosed_iInter fun φ => isClosed_eq (continuous_integral φ.continuous.continuousOn)
+      continuous_const
+  obtain ⟨κ, hκ, hmin⟩ := hcl.isCompact.exists_isMinOn
+    ⟨κ₀, (mean_eq_iff κ₀ x).1 (by rw [hκ₀])⟩ (continuous_integral hp).continuousOn
+  refine ⟨_, isBelief_map κ, (mean_eq_iff κ x).2 hκ, le_convexRoof hν fun ν' hν' heq => ?_⟩
+  obtain ⟨κ', rfl⟩ := exists_eq_map hν'
+  rw [integral_map_val, integral_map_val]
+  exact hmin ((mean_eq_iff κ' x).1 heq)
+
+/-- **A state price touches `v` where its convex roof equals `v`.** -/
+lemma mem_touchSet_iff (hp : IsStatePrice M v p) {x : E} : x ∈ touchSet M v p ↔
+    (∃ ν, IsBelief M.Ω ν ∧ ∫ ω, ω ∂ν = x) ∧ convexRoof M p x = v x := by
+  obtain ⟨K, hK⟩ := hp.lipschitz
+  constructor
+  · rintro ⟨ν, hν, rfl, hpν⟩
+    exact ⟨⟨ν, hν, rfl⟩, le_antisymm ((convexRoof_le hp.isPayoff hν).trans_eq hpν)
+      ((forall_belief_iff_le_convexRoof hp.isPayoff).1 hp.le ν hν)⟩
+  · rintro ⟨⟨ν, hν, rfl⟩, h⟩
+    obtain ⟨ν', hν', heq, hle⟩ := exists_eq_convexRoof hK.continuousOn hν
+    exact ⟨ν', hν', heq, le_antisymm (hle.trans_eq h)
+      ((congrArg v heq).symm.trans_le (hp.le ν' hν'))⟩
+
+end compact
+
+/-- **A tangent at a touching point lies below the state price.** Let the belief `ν` with mean `x`
+cost `v x`. Moving weight `t` from `ν` to the state `ω` gives a belief of mean `x + t (ω - x)` and
+cost `v x + t (p ω - v x)`, which is above `v`, with equality at `t = 0`. -/
+lemma tangent_le (hp : IsStatePrice M v p) {x : E} (hx : x ∈ touchSet M v p)
+    (hd : HasFDerivWithinAt v (v' x) M.X x) {ω : E} (hω : ω ∈ M.Ω) :
+    v x + v' x (ω - x) ≤ p ω := by
+  have hxX := touchSet_subset hx
+  obtain ⟨ν, hν, hmean, hcost⟩ := hx
+  have hδ : IsBelief M.Ω (Measure.dirac ω) :=
+    ⟨inferInstance, (ae_dirac_iff M.isCompact_Ω.measurableSet).2 hω⟩
+  set γ : ℝ → E := fun t => x + t • (ω - x)
+  have hcover : ∀ t ∈ Icc (0 : ℝ) 1, v (γ t) ≤ (p ω - v x) * t + v x := fun t ht => by
+    have h := hp.le _ (hδ.mixture ht hν)
+    rw [integral_mixture ht (hδ.integrable_id M.isCompact_Ω) (hν.integrable_id M.isCompact_Ω),
+      integral_mixture ht (hp.isPayoff.integrable hδ) (hp.isPayoff.integrable hν), hmean, hcost,
+      integral_dirac, integral_dirac, smul_eq_mul, smul_eq_mul,
+      show t • ω + (1 - t) • x = γ t by simp only [γ]; module] at h
+    linarith
+  have hγ : MapsTo γ (Icc 0 1) M.X := fun t ht => M.convex_X.add_smul_sub_mem hxX (M.subset hω) ht
+  have hγd : HasDerivWithinAt γ (ω - x) (Icc 0 1) 0 := by
+    have := ((hasDerivWithinAt_id (0 : ℝ) (Icc 0 1)).smul_const (ω - x)).const_add x
     rwa [one_smul] at this
-  have hγ0 : γ 0 = x := by simp [γ]
-  have hd' : HasFDerivWithinAt v (v' x) M.X (γ 0) := by rwa [hγ0]
-  have h := MeanPersuasion.tangent_le (v := v ∘ γ) (v' := fun _ => v' x (y - x)) (pM := pM ∘ γ)
-    (by simpa [γ, Function.comp_def, AffineMap.lineMap_apply, add_comm] using
-      hconv.comp_affineMap (AffineMap.lineMap x y)) (fun t ht => hle _ (hγ ht))
-    (x := 0) (by simp) (hd'.comp_hasDerivWithinAt 0 hγd hγ) (by simpa [hγ0]) (y := 1)
-    (by simp)
+  have hd' : HasFDerivWithinAt v (v' x) M.X (γ 0) := by simpa [γ] using hd
+  have h := MeanPersuasion.tangent_le (v := v ∘ γ) (v' := fun _ => v' x (ω - x))
+    (pM := fun t => (p ω - v x) * t + v x)
+    (((LinearMap.mul ℝ ℝ (p ω - v x)).convexOn convex_univ).add_const _) hcover
+    (x := 0) (by simp) (hd'.comp_hasDerivWithinAt 0 hγd hγ) (by simp [γ]) (y := 1) (by simp)
   simpa [γ] using h
+
+/-! ### Theorem 6, "only if" -/
 
 section touch
 
-variable (hd : ∀ x ∈ M.X, HasFDerivWithinAt v (v' x) M.X x) (hc : ContinuousOn v' M.X)
-  {pM : E → ℝ} (hconv : ConvexOn ℝ univ pM) (hpc : Continuous pM)
-  (hle : ∀ x ∈ M.X, v x ≤ pM x) {Sg : Signal M}
-  (hslack : ∀ᵐ m ∂Sg.meanLaw, v m = ∫ θ, pM θ ∂Sg.posterior m)
-include hd hc hconv hpc hle hslack
+variable (hd : ∀ x ∈ M.X, HasFDerivWithinAt v (v' x) M.X x) (hp : IsStatePrice M v p)
+  {Sg : Signal M} (hslack : ∀ᵐ m ∂Sg.meanLaw, v m = ∫ θ, p θ ∂Sg.posterior m)
+include hd hp hslack
 
-/-- **A signal that pays the full cost of `pM` puts each mean where `pM` touches `v`, and its
-states on the tangent there**: `v m ≤ pM m ≤ ∫ pM d(posterior) = v m` by Jensen, and the tangent
-lies below `pM` with the same average. -/
-lemma ae_touch : ∀ᵐ m ∂Sg.meanLaw, pM m = v m ∧
-    ∀ᵐ θ ∂Sg.posterior m, pM θ = v m + v' m (θ - m) := by
+/-- **A signal that pays the full cost of `p` puts each mean in the touching set, and its states on
+the tangent there**: the posterior is the belief that costs `v m`, and the tangent lies below `p`
+with the same average. -/
+lemma ae_touch : ∀ᵐ m ∂Sg.meanLaw, m ∈ touchSet M v p ∧
+    ∀ᵐ θ ∂Sg.posterior m, p θ = v m + v' m (θ - m) := by
   filter_upwards [hslack, integral_line (v := v) Sg (q := fun x => v' x), Sg.isBelief_meanLaw.mem,
     Sg.ae_isBelief_posterior, Sg.ae_mean_posterior] with m hs hline hmX hb hmean
-  have := hb.isProb
-  have hpi := integrable_of_continuous hpc hb
-  have hJ := hconv.map_integral_le hpc.continuousOn isClosed_univ (ae_of_all _ fun _ => trivial)
-    (hb.integrable_id M.isCompact_Ω) hpi
-  simp only [hmean] at hJ
-  have ht : pM m = v m := le_antisymm (hJ.trans_eq hs.symm) (hle m hmX)
+  have ht : m ∈ touchSet M v p := ⟨_, hb, hmean, hs.symm⟩
   obtain ⟨hi, hint⟩ := hline hmX
-  exact ⟨ht, ((integral_eq_iff_of_ae_le hi hpi (hb.mem.mono fun θ hθ => tangent_le hconv hle hmX
-    (hd m hmX) ht (M.subset hθ))).1 (hint.trans hs)).mono fun θ h => h.symm⟩
+  exact ⟨ht, ((integral_eq_iff_of_ae_le hi (hp.isPayoff.integrable hb) (hb.mem.mono fun θ hθ =>
+    tangent_le hp ht (hd m hmX) hθ)).1 (hint.trans hs)).mono fun θ h => h.symm⟩
 
-/-- Touching holds on the support of the means, a closed set. -/
-lemma touch_of_mem {m : E} (hm : m ∈ Sg.meanSupport) : pM m = v m := by
-  have hvc : ContinuousOn v M.X := fun x hx => (hd x hx).continuousWithinAt
-  have hcl : IsClosed (M.X ∩ (fun x => pM x - v x) ⁻¹' {0}) :=
-    (hpc.continuousOn.sub hvc).preimage_isClosed_of_isClosed M.isCompact_X.isClosed
-      isClosed_singleton
-  have := (Measure.support_subset_of_isClosed hcl (by
-    filter_upwards [ae_touch hd hc hconv hpc hle hslack, Sg.isBelief_meanLaw.mem] with x hx hX
-    exact ⟨hX, by simp [hx.1]⟩) hm).2
-  simpa [sub_eq_zero] using this
+lemma meanSupport_subset_touchSet : Sg.meanSupport ⊆ touchSet M v p := by
+  obtain ⟨K, hK⟩ := hp.lipschitz
+  exact Measure.support_subset_of_isClosed (isCompact_touchSet
+    (fun x hx => (hd x hx).continuousWithinAt) hK.continuousOn).isClosed
+      ((ae_touch hd hp hslack).mono fun _ h => h.1)
 
 /-- States lie on the tangent at their mean, at every pair in the support of the signal. -/
-lemma tangent_of_mem {z : E × E} (hz : z ∈ Sg.π.support) :
-    z.1 ∈ M.Ω ∧ pM z.1 = v z.2 + v' z.2 (z.1 - z.2) := by
+lemma tangent_of_mem (hc : ContinuousOn v' M.X) {z : E × E} (hz : z ∈ Sg.π.support) :
+    z.1 ∈ M.Ω ∧ p z.1 = v z.2 + v' z.2 (z.1 - z.2) := by
+  obtain ⟨K, hK⟩ := hp.lipschitz
   have hvc : ContinuousOn v M.X := fun x hx => (hd x hx).continuousWithinAt
   have hsnd : MapsTo Prod.snd (M.Ω ×ˢ M.X) M.X := fun z hz => hz.2
-  have hcont : ContinuousOn (fun z : E × E => pM z.1 - (v z.2 + v' z.2 (z.1 - z.2)))
+  have hcont : ContinuousOn (fun z : E × E => p z.1 - (v z.2 + v' z.2 (z.1 - z.2)))
       (M.Ω ×ˢ M.X) :=
-    (hpc.comp continuous_fst).continuousOn.sub ((hvc.comp continuousOn_snd hsnd).add
-      ((hc.comp continuousOn_snd hsnd).clm_apply (continuous_fst.sub continuous_snd).continuousOn))
+    (hK.continuousOn.comp continuousOn_fst fun z hz => hz.1).sub
+      ((hvc.comp continuousOn_snd hsnd).add ((hc.comp continuousOn_snd hsnd).clm_apply
+        (continuous_fst.sub continuous_snd).continuousOn))
   have hcl : IsClosed ((M.Ω ×ˢ M.X) ∩ (fun z : E × E =>
-      pM z.1 - (v z.2 + v' z.2 (z.1 - z.2))) ⁻¹' {0}) :=
+      p z.1 - (v z.2 + v' z.2 (z.1 - z.2))) ⁻¹' {0}) :=
     hcont.preimage_isClosed_of_isClosed (M.isCompact_Ω.isClosed.prod M.isCompact_X.isClosed)
       isClosed_singleton
   obtain ⟨hzm, hz0⟩ := Measure.support_subset_of_isClosed hcl
     ((Signal.ae_iff_ae_posterior hcl.measurableSet).2 (by
-      filter_upwards [ae_touch hd hc hconv hpc hle hslack, Sg.isBelief_meanLaw.mem,
+      filter_upwards [ae_touch hd hp hslack, Sg.isBelief_meanLaw.mem,
         Sg.ae_isBelief_posterior] with m hm hmX hb
       filter_upwards [hm.2, hb.mem] with θ hθ hθΩ
       exact ⟨⟨hθΩ, hmX⟩, by simp [hθ]⟩)) hz
   exact ⟨hzm.1, sub_eq_zero.1 hz0⟩
 
-/-- **`p_S = pM` on the states**, for a prior of full support, whenever `S` contains the support of
-the means and `pM` touches `v` on `S`: tangents at touching points lie below `pM`, and every state
-is paired with a mean whose tangent reaches `pM`. -/
-lemma tangentPrice_eqOn (hfull : M.Ω ⊆ Sg.prior.support) {S : Set E} (hS : Sg.meanSupport ⊆ S)
-    (hSX : S ⊆ M.X) (hT : ∀ x ∈ S, pM x = v x) : EqOn (tangentPrice v v' S) pM M.Ω :=
-  fun ω hω => by
-    obtain ⟨m, hm⟩ := Sg.exists_mem_support (hfull hω)
-    have hmS := hS (Signal.snd_mem_meanSupport hm)
-    have : Nonempty S := ⟨⟨m, hmS⟩⟩
-    have hbelow : ∀ x : S, v x + v' x (ω - x) ≤ pM ω := fun x =>
-      tangent_le hconv hle (hSX x.2) (hd x (hSX x.2)) (hT x x.2) (M.subset hω)
-    refine le_antisymm (ciSup_le hbelow) ?_
-    rw [(tangent_of_mem hd hc hconv hpc hle hslack hm).2]
-    exact le_ciSup (f := fun x : S => v x + v' x (ω - x))
-      ⟨pM ω, by rintro _ ⟨x, rfl⟩; exact hbelow x⟩ ⟨m, hmS⟩
+/-- **`p_S = p` on the states**, for a prior of full support, whenever `S` lies between the support
+of the means and the touching set: tangents at touching points lie below `p`, and every state is
+paired with a mean whose tangent reaches `p`. -/
+lemma tangentPrice_eqOn (hc : ContinuousOn v' M.X) (hfull : M.Ω ⊆ Sg.prior.support) {S : Set E}
+    (hS : Sg.meanSupport ⊆ S) (hT : S ⊆ touchSet M v p) :
+    EqOn (tangentPrice v v' S) p M.Ω := fun ω hω => by
+  obtain ⟨m, hm⟩ := Sg.exists_mem_support (hfull hω)
+  have hmS := hS (Signal.snd_mem_meanSupport hm)
+  have : Nonempty S := ⟨⟨m, hmS⟩⟩
+  have hbelow : ∀ x : S, v x + v' x (ω - x) ≤ p ω := fun x =>
+    tangent_le hp (hT x.2) (hd x (touchSet_subset (hT x.2))) hω
+  refine le_antisymm (ciSup_le hbelow) ?_
+  rw [(tangent_of_mem hd hp hslack hc hm).2]
+  exact le_ciSup (f := fun x : S => v x + v' x (ω - x))
+    ⟨p ω, by rintro _ ⟨x, rfl⟩; exact hbelow x⟩ ⟨m, hmS⟩
 
-/-- `p_S = pM` on the states gives condition (M). -/
-lemma condM_of_eqOn (hsp : ∀ ν, IsBelief M.Ω ν → v (∫ x, x ∂ν) ≤ ∫ x, pM x ∂ν) {S : Set E}
-    (h : EqOn (tangentPrice v v' S) pM M.Ω) : CondM M v v' S Sg :=
-  ⟨fun ν hν => (hsp ν hν).trans_eq (integral_congr_ae (hν.mem.mono fun x hx => (h hx).symm)),
+/-- `p_S = p` on the states gives condition (M). -/
+lemma condM_of_eqOn (hc : ContinuousOn v' M.X) {S : Set E}
+    (h : EqOn (tangentPrice v v' S) p M.Ω) : CondM M v v' S Sg :=
+  ⟨fun ν hν => (hp.le ν hν).trans_eq (integral_congr_ae (hν.mem.mono fun x hx => (h hx).symm)),
     fun z hz => by
-      obtain ⟨h1, h2⟩ := tangent_of_mem hd hc hconv hpc hle hslack hz
+      obtain ⟨h1, h2⟩ := tangent_of_mem hd hp hslack hc hz
       rw [h h1, h2]⟩
 
 end touch
 
-variable {μ : Measure E} (hμ : IsBelief M.Ω μ) (hv : IsPayoff M.X v)
-  (hd : ∀ x ∈ M.X, HasFDerivWithinAt v (v' x) M.X x) (hc : ContinuousOn v' M.X)
-include hμ hv hd hc
-
-/-- **The price for moments of Theorem 5** for a continuously differentiable `v`: a convex state
-price above `v` on `X` that exactly covers every optimal signal. -/
-lemma exists_tight_price : ∃ pM : E → ℝ, ConvexOn ℝ univ pM ∧ Continuous pM ∧
-    (∀ x ∈ M.X, v x ≤ pM x) ∧ IsStatePrice M v pM ∧ ∀ Sg : Signal M, Sg.prior = μ →
-      (∀ S' : Signal M, S'.prior = μ → S'.value v ≤ Sg.value v) →
-        ∀ᵐ m ∂Sg.meanLaw, v m = ∫ θ, pM θ ∂Sg.posterior m := by
-  -- the mean value inequality makes `v` Lipschitz
+/-- **A state price that every optimal signal pays in full**, for `v` continuously differentiable:
+`v` is Lipschitz by the mean value inequality, so Corollary 2 applies. -/
+lemma exists_tight_price {μ : Measure E} (hμ : IsBelief M.Ω μ) (hv : IsPayoff M.X v)
+    (hd : ∀ x ∈ M.X, HasFDerivWithinAt v (v' x) M.X x) (hc : ContinuousOn v' M.X) :
+    ∃ p, IsStatePrice M v p ∧ ∀ Sg : Signal M, Sg.prior = μ → Sg.IsOptimal v →
+      ∀ᵐ m ∂Sg.meanLaw, v m = ∫ θ, p θ ∂Sg.posterior m := by
   obtain ⟨L, hL⟩ := exists_slope_bound hc
   have hLip : LipschitzOnWith L v M.X :=
     M.convex_X.lipschitzOnWith_of_nnnorm_hasFDerivWithin_le hd hL
   obtain ⟨p, hp, hopt⟩ := exists_optimal_statePrice hμ hv hLip
-  obtain ⟨pM, _, -, ⟨hconv, hlip, hle⟩, -, h⟩ := momentPrice_spec hμ hv hLip hp hopt
-  have hsp := isStatePrice_of_convexOn (hconv.subset (subset_univ _) M.convex_X)
-    hlip.continuous.measurable hlip.continuous.continuousOn hlip.lipschitzOnWith hle
-  exact ⟨pM, hconv, hlip.continuous, hle, hsp, fun Sg hS hSopt =>
-    (Signal.value_eq_iff hv hsp).1 (hS ▸ (h Sg hS hSopt).1)⟩
+  refine ⟨p, hp, ?_⟩
+  rintro Sg rfl hSopt
+  exact (complementary_slackness hv hLip.continuousOn.upperSemicontinuousOn hp).1
+    ⟨hSopt, fun q hq => hopt ▸ stateValue_le hμ hv hq⟩
+
+section main
+
+variable (hv : IsPayoff M.X v) (hd : ∀ x ∈ M.X, HasFDerivWithinAt v (v' x) M.X x)
+  (hc : ContinuousOn v' M.X)
+include hv hd hc
 
 /-- **Theorem 6** of Dworczak–Kolotilin, for moments in any dimension: for `v` continuously
 differentiable on `X` and a prior of full support on `Ω`, a signal is optimal if and only if
 condition (M) holds with `S` the support of its posterior means. -/
-theorem optimal_iff_condM (hfull : M.Ω ⊆ μ.support) {Sg : Signal M} (hS : Sg.prior = μ) :
-    (∀ S' : Signal M, S'.prior = μ → S'.value v ≤ Sg.value v) ↔
-      CondM M v v' Sg.meanSupport Sg := by
-  refine ⟨fun hopt => ?_, fun hM S' hS' => optimal_of_condM hv hc Signal.meanSupport_subset
-    Signal.meanSupport_nonempty hM S' (hS'.trans hS.symm)⟩
-  obtain ⟨pM, hconv, hpc, hle, hsp, h⟩ := exists_tight_price hμ hv hd hc
-  have hslack := h Sg hS hopt
-  exact condM_of_eqOn hd hc hconv hpc hle hslack hsp.le (tangentPrice_eqOn hd hc hconv hpc hle
-    hslack (hS ▸ hfull) subset_rfl Signal.meanSupport_subset fun _ hx =>
-      touch_of_mem hd hc hconv hpc hle hslack hx)
+theorem optimal_iff_condM {Sg : Signal M} (hfull : M.Ω ⊆ Sg.prior.support) :
+    Sg.IsOptimal v ↔ CondM M v v' Sg.meanSupport Sg := by
+  refine ⟨fun hopt => ?_, optimal_of_condM hv hc Signal.meanSupport_subset
+    Signal.meanSupport_nonempty⟩
+  obtain ⟨p, hp, h⟩ := exists_tight_price Sg.isBelief_prior hv hd hc
+  have hslack := h Sg rfl hopt
+  exact condM_of_eqOn hd hp hslack hc (tangentPrice_eqOn hd hp hslack hc hfull subset_rfl
+    (meanSupport_subset_touchSet hd hp hslack))
 
-/-- DK's **maximal set of optimal moments**, `S* = {x ∈ X | p_{supp π*_X}(x) = v x}`, built from
-one optimal signal `π*`. -/
+/-- DK's **maximal set of optimal moments**, `S* = {x | p_{supp π*_X}(x) = v x}`, built from one
+optimal signal `π*`: the means of beliefs at which the convex roof of `p_{supp π*_X}` equals
+`v`. -/
 def maxMoments (v : E → ℝ) (v' : E → StrongDual ℝ E) (Sstar : Signal M) : Set E :=
-  {x | x ∈ M.X ∧ tangentPrice v v' Sstar.meanSupport x = v x}
+  {x | (∃ ν, IsBelief M.Ω ν ∧ ∫ ω, ω ∂ν = x) ∧
+    convexRoof M (tangentPrice v v' Sstar.meanSupport) x = v x}
 
-/-- **Remark 1** of Dworczak–Kolotilin, when every moment is a state (`Ω = X`): given one optimal
-signal `π*`, a signal is optimal if and only if its posterior means lie in `S*` and condition (M)
-holds with `S = S*`. -/
-theorem optimal_iff_maxMoments (hΩX : M.Ω = M.X) (hfull : M.Ω ⊆ μ.support) {Sstar : Signal M}
-    (hSstar : Sstar.prior = μ)
-    (hstar : ∀ S' : Signal M, S'.prior = μ → S'.value v ≤ Sstar.value v) {Sg : Signal M}
-    (hS : Sg.prior = μ) :
-    (∀ S' : Signal M, S'.prior = μ → S'.value v ≤ Sg.value v) ↔
+/-- **Remark 1** of Dworczak–Kolotilin, for moments in any dimension: given one optimal signal
+`π*`, a signal with the same prior is optimal if and only if its posterior means lie in `S*` and
+condition (M) holds with `S = S*`. -/
+theorem optimal_iff_maxMoments {Sstar Sg : Signal M} (hfull : M.Ω ⊆ Sstar.prior.support)
+    (hstar : Sstar.IsOptimal v) (hprior : Sg.prior = Sstar.prior) :
+    Sg.IsOptimal v ↔
       Sg.meanSupport ⊆ maxMoments v v' Sstar ∧ CondM M v v' (maxMoments v v' Sstar) Sg := by
-  obtain ⟨pM, hconv, hpc, hle, hsp, h⟩ := exists_tight_price hμ hv hd hc
-  -- `S*` is the set where `pM` touches `v`
-  have hslack := h Sstar hSstar hstar
-  have hE := tangentPrice_eqOn hd hc hconv hpc hle hslack (hSstar ▸ hfull) subset_rfl
-    Signal.meanSupport_subset fun _ hx => touch_of_mem hd hc hconv hpc hle hslack hx
-  have hmem : ∀ x, x ∈ maxMoments v v' Sstar ↔ x ∈ M.X ∧ pM x = v x := fun x =>
-    and_congr_right fun hx => by rw [hE (hΩX ▸ hx)]
-  refine ⟨fun hopt => ?_, fun ⟨hsub, hM⟩ S' hS' => optimal_of_condM hv hc (fun x hx => hx.1)
-    (Signal.meanSupport_nonempty.mono hsub) hM S' (hS'.trans hS.symm)⟩
-  have hslack' := h Sg hS hopt
-  have hsub : Sg.meanSupport ⊆ maxMoments v v' Sstar := fun x hx => (hmem x).2
-    ⟨Signal.meanSupport_subset hx, touch_of_mem hd hc hconv hpc hle hslack' hx⟩
-  exact ⟨hsub, condM_of_eqOn hd hc hconv hpc hle hslack' hsp.le (tangentPrice_eqOn hd hc hconv hpc
-    hle hslack' (hS ▸ hfull) hsub (fun x hx => hx.1) fun x hx => ((hmem x).1 hx).2)⟩
+  obtain ⟨p, hp, h⟩ := exists_tight_price Sstar.isBelief_prior hv hd hc
+  have hslack := h Sstar rfl hstar
+  have hE := tangentPrice_eqOn hd hp hslack hc hfull subset_rfl
+    (meanSupport_subset_touchSet hd hp hslack)
+  -- `S*` is the touching set of `p`
+  have hmax : maxMoments v v' Sstar = touchSet M v p := ext fun x => by
+    rw [mem_touchSet_iff hp, maxMoments, mem_ofPred_eq, convexRoof, convexRoof]
+    exact and_congr_right fun _ => by
+      rw [iInf_congr fun ν => integral_congr_ae (ν.2.1.mem.mono fun ω hω => hE hω)]
+  rw [hmax]
+  refine ⟨fun hopt => ?_, fun ⟨hsub, hM⟩ => optimal_of_condM hv hc touchSet_subset
+    (Signal.meanSupport_nonempty.mono hsub) hM⟩
+  have hslack' := h Sg hprior hopt
+  have hsub := meanSupport_subset_touchSet hd hp hslack'
+  exact ⟨hsub, condM_of_eqOn hd hp hslack' hc (tangentPrice_eqOn hd hp hslack' hc
+    (hprior ▸ hfull) hsub subset_rfl)⟩
+
+end main
 
 end MomentPersuasion

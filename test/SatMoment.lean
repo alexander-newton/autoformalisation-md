@@ -66,7 +66,7 @@ lemma silent_zero : (silent hμ).value v = 0 := by
 
 theorem slack : ∀ᵐ m ∂(full hμ).meanLaw, v m = ∫ θ, v θ ∂(full hμ).posterior m :=
   (Signal.value_eq_iff hv hprice).1 (by rw [full_value, full_prior])
-theorem full_opt : (∀ S' : Signal M, S'.prior = μ → S'.value v ≤ (full hμ).value v) ∧
+theorem full_opt : (full hμ).IsOptimal v ∧
     ∀ q, IsStatePrice M v q → ∫ θ, v θ ∂μ ≤ ∫ θ, q θ ∂μ := by
   simpa only [full_prior] using Signal.optimal_of_slack hv hprice slack
 theorem strict : (silent hμ).value v < (full hμ).value v ∧ (silent hμ).prior = (full hμ).prior :=
@@ -77,5 +77,5 @@ theorem strict : (silent hμ).value v < (full hμ).value v ∧ (silent hμ).prio
 theorem full_dual : (full hμ).value v = stateValue M v μ := by
   have hc : UpperSemicontinuousOn v M.X := hlip.continuousOn.upperSemicontinuousOn
   obtain ⟨S, hS, hopt, hval⟩ := exists_optimal_signal hμ hv hc
-  exact le_antisymm (hval ▸ hopt _ (full_prior hμ)) (hval ▸ full_opt.1 S hS)
+  exact le_antisymm (hval ▸ hopt _ ((full_prior hμ).trans hS.symm)) (hval ▸ full_opt.1 S (hS.trans (full_prior hμ).symm))
 end

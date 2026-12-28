@@ -243,19 +243,21 @@ and is worth at least D on every continuous majorant of v, so on v itself by upp
 semicontinuity. Strassen's theorem is not needed.
 
 The other results in any dimension, where the proofs differ from the table above:
-* **Lemma 7** (`IsStatePrice.exists_line`). Gale's theorem, applied to the cone of finite measures
+* **Lemma 7** (`IsStatePrice.exists_line`, and `exists_line_roof` for DK's convex roof). Gale's theorem, applied to the cone of finite measures
   ρ on Ω seen through (∫ (ω − x) dρ, −∫ (p − v(x)) dρ).
 * **Theorem 4** (`concaveClosure_lip`). The supremum of the lines of Lemma 7 is an L-Lipschitz state
   price below any given one. So V̂(η) ≤ ∫ p dμ₀ + L d_KR(η, μ₀) for every state price p; take the
   infimum over p.
 * **Corollary 2** (`exists_optimal_statePrice`). Theorems 3 and 4, as in DK.
 * **Theorem 5** (`momentPrice_spec`). As in DK, except for the measurability of q (see Scope).
-* **Theorem 6** (`optimal_iff_condM`). As in DK, for any compact Ω. The condition that the convex
+* **Theorem 6 and Remark 1** (`optimal_iff_condM`, `optimal_iff_maxMoments`). As in DK, for any
+  compact Ω: means of optimal signals lie where the convex roof of an optimal state price touches
+  v (`touchSet`), a compact set because beliefs on Ω are weakly compact. The condition that the
   roof of p_S is above v is stated as v(E_ν ω) ≤ ∫ p_S dν for every belief ν; the two are
   equivalent (`forall_belief_iff_le_convexRoof`).
 
 Not formalised: the general state spaces of Sections 2–3 (beyond the posterior-mean payoff),
-Remark 1 for Ω ≠ X, Lemma 1 (not needed: here V(ν) = v(E_ν ω) directly), and the
+Lemma 1 (not needed: here V(ν) = v(E_ν ω) directly), and the
 structural results of Sections 4.4–5 (Theorems 7–8, Propositions 1–2).
 
 ## Scope (read before citing)
@@ -351,7 +353,11 @@ structural results of Sections 4.4–5 (Theorems 7–8, Propositions 1–2).
       both directions are proved, with no measurability needed.
     * Theorem 5 gives p̄ = p on supp μ₀, and the "only if" halves of Theorem 6 and Remark 1
       assume Ω ⊆ supp μ₀. DK take Ω = supp μ₀ throughout Section 4.
-    * Remark 1 also assumes Ω = X, that is, every moment is a state. DK allow any Ω.
+      `test/CounterMoment.lean` shows that Theorem 6 fails without this.
+    * Lemma 7 likewise chooses its slope point by point, not measurably.
+    * Theorem 4 is one-sided, for all beliefs η, μ₀ on Ω; swapping them gives the other side.
+    * The convex roof and S* are considered at means of beliefs on Ω. In finite dimensions these are
+      the points of conv Ω, DK's X (not proved here).
   * DK's convention is Ω = supp μ₀. Here the state space is [0, 1] and the prior may lack full
     support; state prices are constrained on all beliefs on [0, 1]. Accordingly Theorem 5 says
     p̄ = p on supp μ₀ (DK: on Ω), and the "only if" directions of Theorem 6 and Remark 1 assume
@@ -424,13 +430,14 @@ Toolchain: Lean `v4.35.0`, Mathlib `v4.35.0`.
 
 `test/Sat.lean` checks that the hypotheses of the Dworczak–Kolotilin theorems are satisfiable
 (uniform prior, v(x) = x²), and `test/Counter.lean` checks the full-support counterexample for
-Theorem 6. `test/SatMoment.lean` does the same in ℝ² (states on the unit circle, v(x) = ‖x‖²),
-where full disclosure is optimal and strictly beats silence. `test/NonUsc.lean` and
+Theorem 6. In ℝ², `test/SatMoment.lean` does this for
+Theorems 1–2 and Corollary 1 (states on the unit circle, v(x) = ‖x‖²; full disclosure strictly
+beats silence), `test/SatMomentPrices.lean` for Theorems 3–6, Corollary 2 and Remark 1, and
+`test/CounterMoment.lean` checks the full-support counterexample. `test/NonUsc.lean` and
 `test/NoOptimum.lean` show what fails without upper semicontinuity. Run each with `lake env lean test/Sat.lean`.
 
 ## Roadmap
 * Doval–Skreta beyond Markov assessments (history-dependent PBE), and the Coasian dynamics.
 * Attainment of the dual beyond Lipschitz V (it can fail for some non-Lipschitz V with prices
   convex on ℝ), e.g. with prices convex on [0, 1] only.
-* Dworczak–Kolotilin: measurable slopes in Theorem 5 (ii) beyond one dimension, Remark 1 for
-  Ω ≠ X, payoffs of the whole posterior, and the structural results of their Sections 4.4–5.
+* Dworczak–Kolotilin: measurable slopes in Theorem 5 (ii) beyond one dimension, payoffs of the whole posterior, and the structural results of their Sections 4.4–5.

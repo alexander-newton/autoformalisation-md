@@ -107,6 +107,9 @@ noncomputable def meanLaw : Measure E := S.π.map Prod.snd
 /-- The sender's expected payoff, `v` of the posterior mean. -/
 noncomputable def value (v : E → ℝ) : ℝ := ∫ m, v m ∂S.meanLaw
 
+/-- A signal is **optimal** if no signal with the same prior is worth more. -/
+def IsOptimal (v : E → ℝ) : Prop := ∀ S' : Signal M, S'.prior = S.prior → S'.value v ≤ S.value v
+
 instance : IsProbabilityMeasure S.prior := by unfold prior; infer_instance
 
 instance : IsProbabilityMeasure S.meanLaw := by unfold meanLaw; infer_instance
@@ -311,7 +314,7 @@ theorem Signal.value_eq_iff (hv : IsPayoff M.X v) (hp : IsStatePrice M v p) :
 every posterior are both optimal, the "if" direction of DK's Corollary 1. -/
 theorem Signal.optimal_of_slack (hv : IsPayoff M.X v) (hp : IsStatePrice M v p)
     (h : ∀ᵐ m ∂S.meanLaw, v m = ∫ θ, p θ ∂S.posterior m) :
-    (∀ S' : Signal M, S'.prior = S.prior → S'.value v ≤ S.value v) ∧
+    S.IsOptimal v ∧
       ∀ q, IsStatePrice M v q → ∫ θ, p θ ∂S.prior ≤ ∫ θ, q θ ∂S.prior := by
   have heq := (Signal.value_eq_iff hv hp).2 h
   exact ⟨fun S' hS' => heq ▸ hS' ▸ Signal.value_le hv hp, fun q hq => heq ▸ Signal.value_le hv hq⟩

@@ -48,11 +48,11 @@ theorem gap : (∀ S : Signal M, S.prior = μ → S.value v = 0) ∧ 1 ≤ state
     le_ciInf fun p => by simpa [μ] using one_le_price p.2⟩
 /-- Theorem 2 is false without usc. -/
 theorem thm2_needs_usc : ¬ ∃ S : Signal M, S.prior = μ ∧
-    (∀ S' : Signal M, S'.prior = μ → S'.value v ≤ S.value v) ∧ S.value v = stateValue M v μ := by
+    S.IsOptimal v ∧ S.value v = stateValue M v μ := by
   rintro ⟨S, h, -, h'⟩; linarith [gap.1 S h, gap.2]
 /-- Corollary 1 (⇒) is false without usc. -/
 theorem cor1_needs_usc : ∃ (S : Signal M) (p : ℝ → ℝ), IsStatePrice M v p ∧
-    ((∀ S' : Signal M, S'.prior = S.prior → S'.value v ≤ S.value v) ∧
+    (S.IsOptimal v ∧
       ∀ q, IsStatePrice M v q → ∫ θ, p θ ∂S.prior ≤ ∫ θ, q θ ∂S.prior) ∧
     ¬ ∀ᵐ m ∂S.meanLaw, v m = ∫ θ, p θ ∂S.posterior m := by
   refine ⟨silent hμ, _, price_one, ⟨fun S' h => ?_, fun q hq => ?_⟩, fun h => ?_⟩

@@ -4,6 +4,7 @@ Copyright (c) 2026. Released under Apache 2.0 license.
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Mathlib.MeasureTheory.Integral.RieszMarkovKakutani.Real
 import Mathlib.MeasureTheory.Measure.HasOuterApproxClosed
+import Mathlib.MeasureTheory.Measure.Support
 import Mathlib.Topology.ContinuousMap.Compact
 
 /-!
@@ -17,6 +18,8 @@ Facts shared by the persuasion duality files, each saying that continuous test f
   `∫ v`, if `v` is upper semicontinuous. The Lipschitz envelopes `lipEnv` decrease to `v`.
 * `setIntegral_eq_zero_of_continuous`: if `∫ g(s) u = 0` for continuous `g`, then `u` integrates to
   zero over every event `s ∈ B`. Two weighted laws of `s` (`weightedLaw`) agree.
+* `eqOn_support_of_ae_eq`, `mem_support_map`, `exists_mem_support_map`: supports, and supports of image
+  measures.
 -/
 
 open MeasureTheory Set Filter Topology BoundedContinuousFunction CompactlySupported
@@ -184,5 +187,39 @@ lemma setIntegral_eq_zero_of_continuous [TopologicalSpace X] [HasOuterApproxClos
   linarith
 
 end weighted
+
+/-! ### Supports -/
+
+section support
+
+variable {X Y : Type*} [TopologicalSpace X] [MeasurableSpace X] [TopologicalSpace Y]
+  [MeasurableSpace Y] [BorelSpace Y] {μ : Measure X} {f : X → Y}
+
+/-- Continuous functions that agree almost everywhere agree on the support. -/
+lemma eqOn_support_of_ae_eq {F G : X → ℝ} (hF : Continuous F) (hG : Continuous G)
+    (h : F =ᵐ[μ] G) : EqOn F G μ.support := fun x hx => by
+  by_contra hne
+  exact ((Measure.mem_support_iff_forall x).1 hx _
+    ((isOpen_ne_fun hF hG).mem_nhds hne)).ne' (ae_iff.1 h)
+
+omit [BorelSpace Y] in
+/-- A continuous map sends the support into the support of the image measure. -/
+lemma mem_support_map (hf : Continuous f) (hfm : Measurable f) {x : X} (hx : x ∈ μ.support) :
+    f x ∈ (μ.map f).support := by
+  rw [Measure.mem_support_iff_forall] at *
+  exact fun U hU => (hx _ (hf.continuousAt.preimage_mem_nhds hU)).trans_le
+    (Measure.le_map_apply hfm.aemeasurable U)
+
+/-- **Every point in the support of an image measure is the image of a point in the support**, if
+the support is compact: its image is then closed, and has full measure. -/
+lemma exists_mem_support_map [T2Space Y] [HereditarilyLindelofSpace X] (hf : Continuous f)
+    (hfm : Measurable f) (hK : IsCompact μ.support) {y : Y} (hy : y ∈ (μ.map f).support) :
+    ∃ x ∈ μ.support, f x = y := by
+  have hcl := (hK.image hf).isClosed
+  refine Measure.support_subset_of_isClosed hcl ?_ hy
+  rw [mem_ae_iff, Measure.map_apply hfm hcl.isOpen_compl.measurableSet]
+  exact measure_mono_null (fun x hx hxs => hx ⟨x, hxs, rfl⟩) Measure.measure_compl_support
+
+end support
 
 end MeanPersuasion

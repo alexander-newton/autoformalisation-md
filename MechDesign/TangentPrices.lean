@@ -76,21 +76,15 @@ lemma support_subset : Sg.π.support ⊆ Icc 0 1 ×ˢ Icc 0 1 :=
   Measure.support_subset_of_isClosed (isClosed_Icc.prod isClosed_Icc) (Sg.state_mem.and Sg.mean_mem)
 
 /-- A pair in the support of the signal has its mean in the support of the means. -/
-lemma snd_mem_meanSupport {z : ℝ × ℝ} (hz : z ∈ Sg.π.support) : z.2 ∈ Sg.meanSupport := by
-  rw [meanSupport, Measure.mem_support_iff_forall] at *
-  exact fun U hU => (hz _ (continuous_snd.continuousAt.preimage_mem_nhds hU)).trans_le
-    (Measure.le_map_apply measurable_snd.aemeasurable U)
+lemma snd_mem_meanSupport {z : ℝ × ℝ} (hz : z ∈ Sg.π.support) : z.2 ∈ Sg.meanSupport :=
+  mem_support_map continuous_snd measurable_snd hz
 
 /-- **Every state in the support of the prior is paired with some mean in the support of the
-signal**: the support is compact, so its projection is closed, and it has full measure. -/
+signal.** -/
 lemma exists_mem_support {θ : ℝ} (hθ : θ ∈ Sg.prior.support) : ∃ m, (θ, m) ∈ Sg.π.support := by
-  have hK : IsCompact (Prod.fst '' Sg.π.support) :=
+  obtain ⟨z, hz, rfl⟩ := exists_mem_support_map continuous_fst measurable_fst
     ((isCompact_Icc.prod isCompact_Icc).of_isClosed_subset Measure.isClosed_support
-      support_subset).image continuous_fst
-  have hae : Prod.fst '' Sg.π.support ∈ ae Sg.prior := by
-    rw [prior, mem_ae_iff, Measure.map_apply measurable_fst hK.isClosed.isOpen_compl.measurableSet]
-    exact measure_mono_null (fun z hz hzs => hz ⟨z, hzs, rfl⟩) Measure.measure_compl_support
-  obtain ⟨z, hz, rfl⟩ := Measure.support_subset_of_isClosed hK.isClosed hae hθ
+      support_subset) hθ
   exact ⟨z.2, hz⟩
 
 end Signal

@@ -96,13 +96,12 @@ lemma lt_half (T : Signal M) (hT : T.prior = μ) : T.value v < 1 / 2 := by
       by_contra h0
       exact h (mul_left_cancel₀ h0 (by linarith [hm, sq m]))
   linarith
-theorem no_optimal : ¬ ∃ T : Signal M, T.prior = μ ∧
-    ∀ T' : Signal M, T'.prior = μ → T'.value v ≤ T.value v := by
+theorem no_optimal : ¬ ∃ T : Signal M, T.prior = μ ∧ T.IsOptimal v := by
   rintro ⟨T, hT, hopt⟩
   have h1 := lt_half T hT
-  have h0 := hopt _ (prior_eq (1/2) (by norm_num)); rw [value_S] at h0
+  have h0 := hopt _ ((prior_eq (1/2) (by norm_num)).trans hT.symm); rw [value_S] at h0
   have hm : T.value v + 1/2 ∈ Ico (1/2:ℝ) 1 := ⟨by linarith, by linarith⟩
-  have h2 := hopt _ (prior_eq _ hm)
+  have h2 := hopt _ ((prior_eq _ hm).trans hT.symm)
   have h3 := value_S _ hm
   linarith
 end

@@ -386,7 +386,7 @@ bounded and upper semicontinuous on `X`, some signal is optimal, and its value i
 of the costs of state prices. -/
 theorem exists_optimal_signal (hμ : IsBelief M.Ω μ) (hv : IsPayoff M.X v)
     (hvu : UpperSemicontinuousOn v M.X) :
-    ∃ S : Signal M, S.prior = μ ∧ (∀ S' : Signal M, S'.prior = μ → S'.value v ≤ S.value v) ∧
+    ∃ S : Signal M, S.prior = μ ∧ S.IsOptimal v ∧
       S.value v = stateValue M v μ := by
   have := isProbabilityMeasure_onStates hμ
   obtain ⟨π, _, hstate, hmean, hval⟩ := exists_law hμ hv
@@ -405,14 +405,15 @@ theorem exists_optimal_signal (hμ : IsBelief M.Ω μ) (hv : IsPayoff M.X v)
     rw [integral_map measurable_snd.aemeasurable W.continuous.aestronglyMeasurable]
     exact hval W hW
   have heq := le_antisymm (hprior ▸ Signal.value_le_stateValue hv _) hge
-  exact ⟨_, hprior, fun S' hS' => heq ▸ hS' ▸ S'.value_le_stateValue hv, heq⟩
+  exact ⟨_, hprior, fun S' hS' =>
+    heq ▸ (hS'.trans hprior) ▸ S'.value_le_stateValue hv, heq⟩
 
 /-- **Corollary 1 (complementary slackness)** of Dworczak–Kolotilin for moment persuasion in any
 dimension: a signal and a state price are both optimal iff the price exactly covers `v` at almost
 every posterior. -/
 theorem complementary_slackness (hv : IsPayoff M.X v) (hvu : UpperSemicontinuousOn v M.X)
     {S : Signal M} {p : E → ℝ} (hp : IsStatePrice M v p) :
-    ((∀ S' : Signal M, S'.prior = S.prior → S'.value v ≤ S.value v) ∧
+    (S.IsOptimal v ∧
       ∀ q, IsStatePrice M v q → ∫ θ, p θ ∂S.prior ≤ ∫ θ, q θ ∂S.prior) ↔
     ∀ᵐ m ∂S.meanLaw, v m = ∫ θ, p θ ∂S.posterior m := by
   refine ⟨fun ⟨hS, hpopt⟩ => ?_, Signal.optimal_of_slack hv hp⟩

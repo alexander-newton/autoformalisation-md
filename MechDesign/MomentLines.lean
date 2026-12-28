@@ -2,7 +2,6 @@
 Copyright (c) 2026. Released under Apache 2.0 license.
 -/
 import MechDesign.MomentAttainment
-import Mathlib.MeasureTheory.Measure.Support
 
 /-!
 # Dworczak–Kolotilin (2024), Section 4: prices for moments in any dimension
@@ -10,7 +9,8 @@ import Mathlib.MeasureTheory.Measure.Support
 The payoff `v` is `L`-Lipschitz on the convex set `X` of moments.
 
 * **Lemma 7** (`IsStatePrice.exists_line`): through every `(x, v x)`, `x ∈ X`, passes a line of
-  slope at most `L` that stays below a given state price on `Ω`.
+  slope at most `L` that stays below a given state price on `Ω`, and below its convex
+  roof (`IsStatePrice.exists_line_roof`).
 * **Theorem 4** (`concaveClosure_lip`): the concave closure is `L`-Lipschitz in the
   Kantorovich–Rubinstein distance.
 * **Corollary 2** (`exists_optimal_statePrice`): the dual (D) has an optimal state price.
@@ -126,6 +126,55 @@ theorem IsStatePrice.exists_line (hp : IsStatePrice M v p) (hL : LipschitzOnWith
   simp only [sub_zero, zero_add] at this
   change v x + -(H (ω - x)) ≤ p ω; linarith
 
+/-- The **convex roof** of a price on the states (DK's extension to moments): the infimum of its
+expected value over beliefs with a given mean. (Meaningful at means of beliefs on `Ω`, which in
+finite dimensions are the points of the convex hull of `Ω`.) -/
+noncomputable def convexRoof (M : Setting E) (p : E → ℝ) (x : E) : ℝ :=
+  ⨅ ν : {ν : Measure E // IsBelief M.Ω ν ∧ ∫ ω, ω ∂ν = x}, ∫ ω, p ω ∂ν.1
+
+/-- To bound the convex roof from below, bound every belief. -/
+lemma le_convexRoof {ν : Measure E} (hν : IsBelief M.Ω ν) {a : ℝ}
+    (h : ∀ ν', IsBelief M.Ω ν' → ∫ ω, ω ∂ν' = ∫ ω, ω ∂ν → a ≤ ∫ ω, p ω ∂ν') :
+    a ≤ convexRoof M p (∫ ω, ω ∂ν) :=
+  have : Nonempty {ν' : Measure E // IsBelief M.Ω ν' ∧ ∫ ω, ω ∂ν' = ∫ ω, ω ∂ν} := ⟨⟨ν, hν, rfl⟩⟩
+  le_ciInf fun ν' => h _ ν'.2.1 ν'.2.2
+
+lemma convexRoof_le (hp : IsPayoff M.Ω p) {ν : Measure E} (hν : IsBelief M.Ω ν) :
+    convexRoof M p (∫ ω, ω ∂ν) ≤ ∫ ω, p ω ∂ν := by
+  obtain ⟨B, hB⟩ := hp.bdd
+  refine ciInf_le (f := fun ν' : {ν' : Measure E // IsBelief M.Ω ν' ∧ ∫ ω, ω ∂ν' = ∫ ω, ω ∂ν} =>
+    ∫ ω, p ω ∂ν'.1) ⟨-B, ?_⟩ ⟨ν, hν, rfl⟩
+  rintro _ ⟨ν', rfl⟩
+  have := ν'.2.1.isProb
+  simpa using integral_mono_ae (integrable_const (-B)) (hp.integrable ν'.2.1)
+    (ν'.2.1.mem.mono fun x hx => (abs_le.1 (hB x hx)).1)
+
+/-- **A price covers `v` at every belief iff its convex roof is above `v`** at every mean of a
+belief. -/
+lemma forall_belief_iff_le_convexRoof (hp : IsPayoff M.Ω p) :
+    (∀ ν, IsBelief M.Ω ν → v (∫ x, x ∂ν) ≤ ∫ x, p x ∂ν) ↔
+      ∀ ν, IsBelief M.Ω ν → v (∫ x, x ∂ν) ≤ convexRoof M p (∫ x, x ∂ν) :=
+  ⟨fun h _ hν => le_convexRoof hν fun _ hν' heq => (congrArg v heq).symm.trans_le (h _ hν'),
+    fun h ν hν => (h ν hν).trans (convexRoof_le hp hν)⟩
+
+/-- **Lemma 7 for the convex roof**, as DK state it (with the slope chosen point by point): the
+line through `(x, v x)` lies below the roof at every mean of a belief. Integrate the line. -/
+lemma IsStatePrice.exists_line_roof (hp : IsStatePrice M v p) (hL : LipschitzOnWith L v M.X)
+    {x : E} (hx : x ∈ M.X) : ∃ q : StrongDual ℝ E, ‖q‖ ≤ L ∧ ∀ ν, IsBelief M.Ω ν →
+      v x + q (∫ ω, ω ∂ν - x) ≤ convexRoof M p (∫ ω, ω ∂ν) := by
+  obtain ⟨q, hq, hle⟩ := hp.exists_line hL hx
+  refine ⟨q, hq, fun ν hν => le_convexRoof hν fun ν' hν' heq => ?_⟩
+  have := hν'.isProb
+  have hs : Integrable (fun ω => ω - x) ν' :=
+    (hν'.integrable_id M.isCompact_Ω).sub (integrable_const _)
+  rw [← heq]
+  calc v x + q (∫ ω, ω ∂ν' - x) = ∫ ω, (v x + q (ω - x)) ∂ν' := by
+        rw [integral_add (integrable_const _) (q.integrable_comp hs), q.integral_comp_comm hs,
+          integral_sub (hν'.integrable_id M.isCompact_Ω) (integrable_const _)]
+        simp
+    _ ≤ ∫ ω, p ω ∂ν' := integral_mono_ae ((integrable_const _).add (q.integrable_comp hs))
+        (hp.isPayoff.integrable hν') (hν'.mem.mono hle)
+
 /-- **A cheaper Lipschitz price**: below every state price on `Ω` lies the supremum of its
 supporting lines through `v`, with slopes at most `L`. -/
 lemma IsStatePrice.exists_lineSup_le (hp : IsStatePrice M v p) (hL : LipschitzOnWith L v M.X)
@@ -174,13 +223,6 @@ end lip
 
 /-! ### Theorem 5 -/
 
-/-- Continuous functions that agree almost everywhere agree on the support. -/
-lemma eqOn_support_of_ae_eq {μ : Measure E} {F G : E → ℝ} (hF : Continuous F) (hG : Continuous G)
-    (h : F =ᵐ[μ] G) : EqOn F G μ.support := fun x hx => by
-  by_contra hne
-  exact ((Measure.mem_support_iff_forall x).1 hx _
-    ((isOpen_ne_fun hF hG).mem_nhds hne)).ne' (ae_iff.1 h)
-
 variable {μ : Measure E}
 
 /-- A state price below an optimal one costs the same, and agrees with it on the support of the
@@ -199,7 +241,7 @@ lemma eqOn_support_of_le (hμ : IsBelief M.Ω μ) (hv : IsPayoff M.X v) (hp : Is
     (hμ.mem.mono fun x hx => hpP hx)
   refine ⟨heq.trans hopt, fun x hx => ?_⟩
   rw [hpP (Measure.support_subset_of_isClosed M.isCompact_Ω.isClosed hμ.mem hx)]
-  exact eqOn_support_of_ae_eq hc hP.continuous hae hx
+  exact MeanPersuasion.eqOn_support_of_ae_eq hc hP.continuous hae hx
 
 /-- **A line is unbiased**: over the posterior after `m` it averages to `v m`. -/
 lemma integral_line (S : Signal M) {q : M.X → StrongDual ℝ E} :
@@ -230,7 +272,7 @@ theorem momentPrice_spec (hμ : IsBelief M.Ω μ) (hv : IsPayoff M.X v)
     ∃ (pM : E → ℝ) (q : M.X → StrongDual ℝ E), EqOn pM p μ.support ∧
       (ConvexOn ℝ univ pM ∧ LipschitzWith L pM ∧ ∀ x ∈ M.X, v x ≤ pM x) ∧
       ((∀ x, ‖q x‖ ≤ L) ∧ ∀ y, pM y = ⨆ x : M.X, (v x + q x (y - x))) ∧
-      ∀ S : Signal M, S.prior = μ → (∀ S' : Signal M, S'.prior = μ → S'.value v ≤ S.value v) →
+      ∀ S : Signal M, S.prior = μ → S.IsOptimal v →
         S.value v = ∫ ω, pM ω ∂μ ∧ ∀ᵐ m ∂S.meanLaw, ∀ hm : m ∈ M.X,
           ∀ᵐ θ ∂S.posterior m, pM θ = v m + q ⟨m, hm⟩ (θ - m) := by
   have hne := Setting.nonempty_X hμ
@@ -244,7 +286,7 @@ theorem momentPrice_spec (hμ : IsBelief M.Ω μ) (hv : IsPayoff M.X v)
   -- an optimal signal achieves the dual value, which is the cost of `pM`
   obtain ⟨S₀, hS₀, -, hval⟩ := exists_optimal_signal hμ hv hL.continuousOn.upperSemicontinuousOn
   have hSval : S.value v = ∫ ω, lineSup M.X v q ω ∂μ := hcost ▸
-    le_antisymm (hS ▸ S.value_le_stateValue hv) (hval ▸ hSopt S₀ hS₀)
+    le_antisymm (hS ▸ S.value_le_stateValue hv) (hval ▸ hSopt S₀ (hS₀.trans hS.symm))
   refine ⟨hSval, ?_⟩
   -- the lines lie below `pM` and average to `v m`, as `pM` does, so the gap vanishes
   filter_upwards [(Signal.value_eq_iff hv hsp).1 (hS ▸ hSval), integral_line (v := v) S (q := q),
@@ -261,7 +303,7 @@ theorem optimal_of_momentPrice (hv : IsPayoff M.X v) {S : Signal M} {pM : E → 
     (hconv : ConvexOn ℝ M.X pM) (hm : Measurable pM) (hc : ContinuousOn pM M.X) {K : NNReal}
     (hK : LipschitzOnWith K pM M.Ω) (hle : ∀ x ∈ M.X, v x ≤ pM x)
     (heq : S.value v = ∫ ω, pM ω ∂S.prior) :
-    ∀ S' : Signal M, S'.prior = S.prior → S'.value v ≤ S.value v := fun _ hS' =>
+    S.IsOptimal v := fun _ hS' =>
   heq ▸ hS' ▸ Signal.value_le hv (isStatePrice_of_convexOn hconv hm hc hK hle)
 
 /-- **Theorem 5, converse via (ii)**: if, posterior by posterior, a signal's states lie on the
@@ -270,7 +312,7 @@ measurable and bounded, and `q` need not be measurable.) -/
 theorem optimal_of_lines (hv : IsPayoff M.X v) {S : Signal M} {q : M.X → StrongDual ℝ E}
     {K : ℝ} (hq : ∀ x, ‖q x‖ ≤ K) (h : ∀ᵐ m ∂S.meanLaw, ∀ hm : m ∈ M.X,
       ∀ᵐ θ ∂S.posterior m, lineSup M.X v q θ = v m + q ⟨m, hm⟩ (θ - m)) :
-    ∀ S' : Signal M, S'.prior = S.prior → S'.value v ≤ S.value v := by
+    S.IsOptimal v := by
   have hsp := isStatePrice_lineSup hv hq (Setting.nonempty_X S.isBelief_prior)
   refine (Signal.optimal_of_slack hv hsp ?_).1
   -- the lines average to `v m`, so the price does too

@@ -50,6 +50,10 @@ lemma ae_mixture {p : α → Prop} (hμ : ∀ᵐ x ∂μ, p x) (hν : ∀ᵐ x �
   ae_add_measure_iff.2 ⟨Measure.smul_absolutelyContinuous.ae_le hμ,
     Measure.smul_absolutelyContinuous.ae_le hν⟩
 
+lemma restrict_mixture {s : Set α} : (mixture a μ ν).restrict s =
+    mixture a (μ.restrict s) (ν.restrict s) := by
+  rw [mixture, Measure.restrict_add, Measure.restrict_smul, Measure.restrict_smul, mixture]
+
 include ha
 
 lemma isProbabilityMeasure_mixture [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] :
@@ -63,10 +67,6 @@ lemma integral_mixture {f : α → G} (hμ : Integrable f μ) (hν : Integrable 
   rw [mixture, integral_add_measure (hμ.smul_measure ENNReal.ofReal_ne_top)
     (hν.smul_measure ENNReal.ofReal_ne_top), integral_smul_measure, integral_smul_measure,
     ENNReal.toReal_ofReal ha.1, ENNReal.toReal_ofReal (by linarith [ha.2])]
-
-lemma restrict_mixture {s : Set α} : (mixture a μ ν).restrict s =
-    mixture a (μ.restrict s) (ν.restrict s) := by
-  rw [mixture, Measure.restrict_add, Measure.restrict_smul, Measure.restrict_smul, mixture]
 
 lemma IsBelief.mixture {A : Set α} (hμ : IsBelief A μ) (hν : IsBelief A ν) :
     IsBelief A (mixture a μ ν) :=
@@ -95,7 +95,7 @@ lemma TestFn.abs_le (f : TestFn E) (x : E) : |f.1 x| ≤ ‖x‖ := by
   simpa [f.2.2, Real.dist_eq] using f.2.1.dist_le_mul x 0
 
 /-- The **Kantorovich–Rubinstein distance** between two beliefs (DK, Section 2; for probability
-measures the mass term vanishes). -/
+measures the mass term vanishes; meaningful when both are beliefs on a compact set). -/
 noncomputable def krDist (η μ : Measure E) : ℝ := ⨆ f : TestFn E, (∫ x, f.1 x ∂η - ∫ x, f.1 x ∂μ)
 
 /-- The point mass at `ω`, as the bounded function `f ↦ f ω`. -/
@@ -126,6 +126,15 @@ lemma embed_apply {η : Measure E} (hη : IsBelief M.Ω η) (f : TestFn E) :
   rw [embed, ← evalCLM_apply (𝕜 := ℝ), ← ContinuousLinearMap.integral_comp_comm _
     (integrable_of_continuous lipschitzWith_delta.continuous hη)]
   rfl
+
+/-- A `K`-Lipschitz function, recentred at `0` and divided by `K > 0`, is a test function. -/
+noncomputable def TestFn.ofLip {P : E → ℝ} {K : NNReal} (hP : LipschitzWith K P) (hK : 0 < K) :
+    TestFn E :=
+  ⟨fun x => (K : ℝ)⁻¹ * (P x - P 0), LipschitzWith.of_dist_le_mul fun x y => by
+    have hK' : (0 : ℝ) < K := hK
+    rw [Real.dist_eq, ← mul_sub, sub_sub_sub_cancel_right, abs_mul, abs_of_pos (inv_pos.2 hK'),
+      inv_mul_le_iff₀ hK', NNReal.coe_one, one_mul]
+    exact hP.dist_le_mul x y, by simp⟩
 
 section krDist
 
@@ -162,13 +171,11 @@ lemma integral_sub_le_mul_krDist {p : E → ℝ} {K : NNReal} (hK : LipschitzOnW
     have hc : P = fun _ => P 0 := funext fun x => by simpa using hP.dist_le_mul x 0
     rw [hc]; simp
   have hKpos : (0 : ℝ) < K := by positivity
-  let f : TestFn E := ⟨fun x => (K : ℝ)⁻¹ * (P x - P 0), LipschitzWith.of_dist_le_mul fun x y => by
-    rw [Real.dist_eq, ← mul_sub, sub_sub_sub_cancel_right, abs_mul, abs_of_pos (inv_pos.2 hKpos),
-      inv_mul_le_iff₀ hKpos, NNReal.coe_one, one_mul]
-    exact hP.dist_le_mul x y, by simp⟩
+  let f := TestFn.ofLip hP hKpos
   have hf : ∀ {ν : Measure E}, IsBelief M.Ω ν →
       ∫ x, f.1 x ∂ν = (K : ℝ)⁻¹ * (∫ x, P x ∂ν - P 0) := fun hν => by
     have := hν.isProb
+    simp only [f, TestFn.ofLip]
     rw [integral_const_mul, integral_sub (integrable_of_continuous hP.continuous hν)
       (integrable_const _)]
     simp
@@ -190,7 +197,7 @@ noncomputable def Signal.mix (S₁ S₂ : Signal M) {a : ℝ} (ha : a ∈ Icc (0
       have := (integrable_map_measure (measurable_snd.sub measurable_fst).aestronglyMeasurable
         measurable_swap.aemeasurable).1 (S.disintegrate ▸ S.integrable_sub)
       exact this
-    rw [restrict_mixture ha, integral_mixture ha (hi S₁).integrableOn (hi S₂).integrableOn,
+    rw [restrict_mixture, integral_mixture ha (hi S₁).integrableOn (hi S₂).integrableOn,
       S₁.mean_eq B hB, S₂.mean_eq B hB, smul_zero, smul_zero, add_zero]
 
 lemma Signal.mix_prior (S₁ S₂ : Signal M) {a : ℝ} (ha : a ∈ Icc (0 : ℝ) 1) :
@@ -203,7 +210,8 @@ lemma Signal.mix_value (S₁ S₂ : Signal M) {a : ℝ} (ha : a ∈ Icc (0 : ℝ
   exact integral_mixture ha (hv.integrable S₁.isBelief_meanLaw)
     (hv.integrable S₂.isBelief_meanLaw)
 
-/-- The **concave closure** `V̂(η)` of DK: the value of persuasion at the prior `η`. -/
+/-- The **concave closure** `V̂(η)` of DK: the value of persuasion at the prior `η`.
+(Meaningful when `η` is a belief on `Ω`.) -/
 noncomputable def concaveClosure (M : Setting E) (v : E → ℝ) (η : Measure E) : ℝ :=
   ⨆ S : {S : Signal M // S.prior = η}, S.1.value v
 
@@ -220,10 +228,11 @@ lemma concaveClosure_spec : ∃ S : Signal M, S.prior = η ∧ S.value v = conca
   obtain ⟨S, hS, hopt, hval⟩ := exists_optimal_signal hη hv hvu
   have : Nonempty {S : Signal M // S.prior = η} := ⟨⟨S, hS⟩⟩
   have hc : concaveClosure M v η = S.value v :=
-    le_antisymm (ciSup_le fun S' => hopt S'.1 S'.2)
+    le_antisymm (ciSup_le fun S' => hopt S'.1 (S'.2.trans hS.symm))
       (le_ciSup (f := fun S' : {S : Signal M // S.prior = η} => S'.1.value v)
-        ⟨S.value v, by rintro _ ⟨S', rfl⟩; exact hopt S'.1 S'.2⟩ ⟨S, hS⟩)
-  exact ⟨S, hS, hc.symm, fun S' hS' => hc ▸ hopt S' hS', hc.trans hval⟩
+        ⟨S.value v, by rintro _ ⟨S', rfl⟩; exact hopt S'.1 (S'.2.trans hS.symm)⟩
+        ⟨S, hS⟩)
+  exact ⟨S, hS, hc.symm, fun S' hS' => hc ▸ hopt S' (hS'.trans hS.symm), hc.trans hval⟩
 
 lemma concaveClosure_eq : concaveClosure M v η = stateValue M v η := by
   obtain ⟨-, -, -, -, h⟩ := concaveClosure_spec hη hv hvu

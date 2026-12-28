@@ -278,13 +278,6 @@ lemma IsStatePrice.exists_slope (hp : IsStatePrice v p) (hv : IsPayoff v)
 
 /-! ### Theorem 5 -/
 
-/-- Continuous functions that agree almost everywhere agree on the support. -/
-lemma eqOn_support_of_ae_eq {μ : Measure ℝ} {F G : ℝ → ℝ} (hF : Continuous F)
-    (hG : Continuous G) (h : F =ᵐ[μ] G) : EqOn F G μ.support := fun x hx => by
-  by_contra hne
-  exact ((Measure.mem_support_iff_forall x).1 hx _
-    ((isOpen_ne_fun hF hG).mem_nhds hne)).ne' (ae_iff.1 h)
-
 /-- Functions that agree on the support agree almost everywhere. -/
 lemma ae_eq_of_eqOn_support {μ : Measure ℝ} {F G : ℝ → ℝ} (h : EqOn F G μ.support) :
     F =ᵐ[μ] G :=
