@@ -45,52 +45,53 @@ instance : CompactSpace M.X := isCompact_iff_compactSpace.1 M.isCompact_X
 
 /-! ### Suprema of lines -/
 
-/-- **The supremum of lines** through the points `(x, v x)`, `x ∈ X`, with slopes `q x`. -/
-noncomputable def lineSup (M : Setting E) (v : E → ℝ) (q : M.X → StrongDual ℝ E) (y : E) : ℝ :=
-  ⨆ x : M.X, (v x + q x (y - x))
+/-- **The supremum of lines** through the points `(x, v x)`, `x ∈ A`, with slopes `q x`. -/
+noncomputable def lineSup (A : Set E) (v : E → ℝ) (q : A → StrongDual ℝ E) (y : E) : ℝ :=
+  ⨆ x : A, (v x + q x (y - x))
 
 section lineSup
 
-variable {q : M.X → StrongDual ℝ E} {L : ℝ} (hv : IsPayoff M.X v) (hq : ∀ x, ‖q x‖ ≤ L)
+variable {A : Set E} (hA : A ⊆ M.X) {q : A → StrongDual ℝ E} {L : ℝ}
+  (hv : IsPayoff M.X v) (hq : ∀ x, ‖q x‖ ≤ L)
 include hq
 
 omit hv in
-lemma abs_line_le (x : M.X) (y : E) : |q x y| ≤ L * ‖y‖ :=
+lemma abs_line_le (x : A) (y : E) : |q x y| ≤ L * ‖y‖ :=
   (q x).le_of_opNorm_le (hq x) y
 
-include hv
+include hA hv
 
-lemma lineSup_bdd (y : E) : BddAbove (range fun x : M.X => v x + q x (y - x)) := by
+lemma lineSup_bdd (y : E) : BddAbove (range fun x : A => v x + q x (y - x)) := by
   obtain ⟨B, hB⟩ := hv.bdd
   obtain ⟨C, hC⟩ := M.isCompact_X.isBounded.exists_norm_le
   refine ⟨B + L * (‖y‖ + C), ?_⟩
   rintro _ ⟨x, rfl⟩
   have h1 := (le_abs_self _).trans (abs_line_le hq x (y - x))
   have h2 := mul_le_mul_of_nonneg_left ((norm_sub_le y x).trans
-    (add_le_add_right (hC x x.2) ‖y‖)) ((norm_nonneg _).trans (hq x))
+    (add_le_add_right (hC x (hA x.2)) ‖y‖)) ((norm_nonneg _).trans (hq x))
   simp only
-  linarith [(le_abs_self _).trans (hB x x.2)]
+  linarith [(le_abs_self _).trans (hB x (hA x.2))]
 
-lemma line_le_lineSup (x : M.X) (y : E) : v x + q x (y - x) ≤ lineSup M v q y :=
-  le_ciSup (lineSup_bdd hv hq y) x
+lemma line_le_lineSup (x : A) (y : E) : v x + q x (y - x) ≤ lineSup A v q y :=
+  le_ciSup (lineSup_bdd hA hv hq y) x
 
-lemma le_lineSup {x : E} (hx : x ∈ M.X) : v x ≤ lineSup M v q x := by
-  simpa using line_le_lineSup hv hq ⟨x, hx⟩ x
+lemma le_lineSup {x : E} (hx : x ∈ A) : v x ≤ lineSup A v q x := by
+  simpa using line_le_lineSup hA hv hq ⟨x, hx⟩ x
 
-lemma lipschitzWith_lineSup (hne : M.X.Nonempty) :
-    LipschitzWith (Real.toNNReal L) (lineSup M v q) :=
+lemma lipschitzWith_lineSup (hne : A.Nonempty) :
+    LipschitzWith (Real.toNNReal L) (lineSup A v q) :=
   have := hne.to_subtype
   LipschitzWith.of_le_add_mul' L fun y y' => ciSup_le fun x => by
-    have h1 := line_le_lineSup hv hq x y'
+    have h1 := line_le_lineSup hA hv hq x y'
     have h2 := (le_abs_self _).trans (abs_line_le hq x (y - y'))
     rw [← sub_add_sub_cancel y y' (x : E), map_add, dist_eq_norm]
     linarith
 
-lemma convexOn_lineSup (hne : M.X.Nonempty) : ConvexOn ℝ univ (lineSup M v q) :=
+lemma convexOn_lineSup (hne : A.Nonempty) : ConvexOn ℝ univ (lineSup A v q) :=
   have := hne.to_subtype
   ⟨convex_univ, fun y _ y' _ a b ha hb hab => ciSup_le fun x => by
-    have hy := line_le_lineSup hv hq x y
-    have hy' := line_le_lineSup hv hq x y'
+    have hy := line_le_lineSup hA hv hq x y
+    have hy' := line_le_lineSup hA hv hq x y'
     have hx : a • y + b • y' - x = a • (y - x) + b • (y' - x) := by
       rw [smul_sub, smul_sub, sub_add_sub_comm, ← add_smul, hab, one_smul]
     rw [hx, map_add, map_smul, map_smul]
@@ -102,12 +103,15 @@ lemma convexOn_lineSup (hne : M.X.Nonempty) : ConvexOn ℝ univ (lineSup M v q) 
 
 variable [BorelSpace E] [CompleteSpace E] [SecondCountableTopology E]
 
+omit hA hq in
 /-- **A supremum of lines through `v` is a state price.** -/
-lemma isStatePrice_lineSup (hne : M.X.Nonempty) : IsStatePrice M v (lineSup M v q) :=
-  have hL := lipschitzWith_lineSup hv hq hne
-  isStatePrice_of_convexOn ((convexOn_lineSup hv hq hne).subset (subset_univ _) M.convex_X)
+lemma isStatePrice_lineSup {q : M.X → StrongDual ℝ E} (hq : ∀ x, ‖q x‖ ≤ L)
+    (hne : M.X.Nonempty) : IsStatePrice M v (lineSup M.X v q) :=
+  have hL := lipschitzWith_lineSup subset_rfl hv hq hne
+  isStatePrice_of_convexOn
+    ((convexOn_lineSup subset_rfl hv hq hne).subset (subset_univ _) M.convex_X)
     hL.continuous.measurable hL.continuous.continuousOn hL.lipschitzOnWith
-    fun _ hx => le_lineSup hv hq hx
+    fun _ hx => le_lineSup subset_rfl hv hq hx
 
 end lineSup
 

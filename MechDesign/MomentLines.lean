@@ -130,7 +130,7 @@ theorem IsStatePrice.exists_line (hp : IsStatePrice M v p) (hL : LipschitzOnWith
 supporting lines through `v`, with slopes at most `L`. -/
 lemma IsStatePrice.exists_lineSup_le (hp : IsStatePrice M v p) (hL : LipschitzOnWith L v M.X)
     (hne : M.X.Nonempty) : ∃ q : M.X → StrongDual ℝ E, (∀ x, ‖q x‖ ≤ L) ∧
-      ∀ ω ∈ M.Ω, lineSup M v q ω ≤ p ω := by
+      ∀ ω ∈ M.Ω, lineSup M.X v q ω ≤ p ω := by
   choose q hq hle using fun x : M.X => hp.exists_line hL x.2
   have := hne.to_subtype
   exact ⟨q, hq, fun ω hω => ciSup_le fun x => hle x ω hω⟩
@@ -155,11 +155,11 @@ theorem concaveClosure_lip {η : Measure E} (hη : IsBelief M.Ω η) :
   refine le_ciInf fun ⟨p, hp⟩ => ?_
   obtain ⟨q, hq, hle⟩ := hp.exists_lineSup_le hL (Setting.nonempty_X hμ)
   have hsp := isStatePrice_lineSup hv hq (Setting.nonempty_X hμ)
-  have hlip := lipschitzWith_lineSup hv hq (Setting.nonempty_X hμ)
+  have hlip := lipschitzWith_lineSup subset_rfl hv hq (Setting.nonempty_X hμ)
   rw [Real.toNNReal_coe] at hlip
   have h1 := stateValue_le hη hv hsp
   have h2 := integral_sub_le_mul_krDist hη hμ (hlip.lipschitzOnWith (s := M.Ω))
-  have h3 : ∫ ω, lineSup M v q ω ∂μ ≤ ∫ ω, p ω ∂μ :=
+  have h3 : ∫ ω, lineSup M.X v q ω ∂μ ≤ ∫ ω, p ω ∂μ :=
     integral_mono_ae (hsp.isPayoff.integrable hμ) (hp.isPayoff.integrable hμ) (hμ.mem.mono hle)
   linarith
 
@@ -236,14 +236,14 @@ theorem momentPrice_spec (hμ : IsBelief M.Ω μ) (hv : IsPayoff M.X v)
   have hne := Setting.nonempty_X hμ
   obtain ⟨q, hq, hle⟩ := hp.exists_lineSup_le hL hne
   have hsp := isStatePrice_lineSup hv hq hne
-  have hlip := lipschitzWith_lineSup hv hq hne
+  have hlip := lipschitzWith_lineSup subset_rfl hv hq hne
   rw [Real.toNNReal_coe] at hlip
   obtain ⟨hcost, heq⟩ := eqOn_support_of_le hμ hv hp hopt hsp hlip.continuous hle
-  refine ⟨lineSup M v q, q, heq, ⟨convexOn_lineSup hv hq hne, hlip, fun x hx =>
-    le_lineSup hv hq hx⟩, ⟨hq, fun _ => rfl⟩, fun S hS hSopt => ?_⟩
+  refine ⟨lineSup M.X v q, q, heq, ⟨convexOn_lineSup subset_rfl hv hq hne, hlip, fun x hx =>
+    le_lineSup subset_rfl hv hq hx⟩, ⟨hq, fun _ => rfl⟩, fun S hS hSopt => ?_⟩
   -- an optimal signal achieves the dual value, which is the cost of `pM`
   obtain ⟨S₀, hS₀, -, hval⟩ := exists_optimal_signal hμ hv hL.continuousOn.upperSemicontinuousOn
-  have hSval : S.value v = ∫ ω, lineSup M v q ω ∂μ := hcost ▸
+  have hSval : S.value v = ∫ ω, lineSup M.X v q ω ∂μ := hcost ▸
     le_antisymm (hS ▸ S.value_le_stateValue hv) (hval ▸ hSopt S₀ hS₀)
   refine ⟨hSval, ?_⟩
   -- the lines lie below `pM` and average to `v m`, as `pM` does, so the gap vanishes
@@ -251,7 +251,7 @@ theorem momentPrice_spec (hμ : IsBelief M.Ω μ) (hv : IsPayoff M.X v)
     S.ae_isBelief_posterior] with m hslack hline hb hm
   obtain ⟨hi, hint⟩ := hline hm
   exact ((integral_eq_iff_of_ae_le hi (hsp.isPayoff.integrable hb)
-    (ae_of_all _ fun θ => line_le_lineSup hv hq ⟨m, hm⟩ θ)).1 (hint.trans hslack)).mono
+    (ae_of_all _ fun θ => line_le_lineSup subset_rfl hv hq ⟨m, hm⟩ θ)).1 (hint.trans hslack)).mono
       fun θ h => h.symm
 
 /-- **Theorem 5, converse via (i)**: if a signal pays in full a convex price for moments above `v`,
@@ -269,7 +269,7 @@ lines `v m + q m (θ - m)` whose supremum is `pM`, the signal is optimal. (`v` n
 measurable and bounded, and `q` need not be measurable.) -/
 theorem optimal_of_lines (hv : IsPayoff M.X v) {S : Signal M} {q : M.X → StrongDual ℝ E}
     {K : ℝ} (hq : ∀ x, ‖q x‖ ≤ K) (h : ∀ᵐ m ∂S.meanLaw, ∀ hm : m ∈ M.X,
-      ∀ᵐ θ ∂S.posterior m, lineSup M v q θ = v m + q ⟨m, hm⟩ (θ - m)) :
+      ∀ᵐ θ ∂S.posterior m, lineSup M.X v q θ = v m + q ⟨m, hm⟩ (θ - m)) :
     ∀ S' : Signal M, S'.prior = S.prior → S'.value v ≤ S.value v := by
   have hsp := isStatePrice_lineSup hv hq (Setting.nonempty_X S.isBelief_prior)
   refine (Signal.optimal_of_slack hv hsp ?_).1

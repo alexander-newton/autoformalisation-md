@@ -20,3 +20,4 @@ import MechDesign.MomentSignals
 import MechDesign.MomentDuality
 import MechDesign.MomentAttainment
 import MechDesign.MomentLines
+import MechDesign.MomentTangents
