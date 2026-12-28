@@ -18,8 +18,8 @@ Facts shared by the persuasion duality files, each saying that continuous test f
   `∫ v`, if `v` is upper semicontinuous. The Lipschitz envelopes `lipEnv` decrease to `v`.
 * `setIntegral_eq_zero_of_continuous`: if `∫ g(s) u = 0` for continuous `g`, then `u` integrates to
   zero over every event `s ∈ B`. Two weighted laws of `s` (`weightedLaw`) agree.
-* `eqOn_support_of_ae_eq`, `mem_support_map`, `exists_mem_support_map`: supports, and supports of image
-  measures.
+* `eqOn_support_of_ae_eq`, `mem_support_map`, `exists_mem_support_map`: supports, and supports of
+  image measures.
 -/
 
 open MeasureTheory Set Filter Topology BoundedContinuousFunction CompactlySupported

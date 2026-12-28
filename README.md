@@ -26,7 +26,7 @@ special case of the paper's result, or carries an extra hypothesis, this README 
 | **Dworczak–Kolotilin (2024)** in any dimension: Theorem 1 (moment persuasion), complementary slackness, verification | `MomentSignals.lean` | `MomentPersuasion.Signal.value_le`, `Signal.ae_mean_posterior`, `Signal.value_eq_iff`, `Signal.optimal_of_slack` |
 | **Dworczak–Kolotilin (2024)** in any dimension: Theorem 2 (no gap, an optimal signal exists) and Corollary 1, moment persuasion | `MomentDuality.lean` | `MomentPersuasion.exists_optimal_signal`, `complementary_slackness`, `exists_isStatePrice_le` |
 | **Dworczak–Kolotilin (2024)** in any dimension: Theorem 3 (dual attainment iff bounded steepness) | `MomentAttainment.lean` | `MomentPersuasion.dual_attainment_tfae` |
-| **Dworczak–Kolotilin (2024)** in any dimension: Lemma 7, Theorems 4–5, Corollary 2 (prices for moments) | `MomentLines.lean` | `MomentPersuasion.momentPrice_spec`, `IsStatePrice.exists_line`, `concaveClosure_lip`, `exists_optimal_statePrice`, `optimal_of_momentPrice`, `optimal_of_lines` |
+| **Dworczak–Kolotilin (2024)** in any dimension: Lemma 7, Theorems 4–5, Corollary 2 (prices for moments) | `MomentLines.lean` | `MomentPersuasion.momentPrice_spec`, `IsStatePrice.exists_line`, `IsStatePrice.exists_line_roof`, `concaveClosure_lip`, `exists_optimal_statePrice`, `optimal_of_momentPrice`, `optimal_of_lines` |
 | **Dworczak–Kolotilin (2024)** in any dimension: Theorem 6, Remark 1 (prices from tangents) | `MomentTangents.lean` | `MomentPersuasion.optimal_iff_condM`, `optimal_iff_maxMoments`, `optimal_of_condM` |
 | **Dworczak–Kolotilin**, continuum of states: weak duality and the verification theorem (sufficiency of complementary slackness) | `MeanPersuasion.lean` | `MeanPersuasion.Signal.value_le`, `Signal.optimal_of_slack`, `full_optimal`, `silent_optimal` |
 | **Dworczak–Kolotilin (2024)**, Theorems 1–2 and Corollary 1, with state prices | `StatePrices.lean` | `MeanPersuasion.Signal.value_le_statePrice`, `exists_optimal_signal_stateValue`, `complementary_slackness` |
@@ -243,7 +243,8 @@ and is worth at least D on every continuous majorant of v, so on v itself by upp
 semicontinuity. Strassen's theorem is not needed.
 
 The other results in any dimension, where the proofs differ from the table above:
-* **Lemma 7** (`IsStatePrice.exists_line`, and `exists_line_roof` for DK's convex roof). Gale's theorem, applied to the cone of finite measures
+* **Lemma 7** (`IsStatePrice.exists_line`, and `exists_line_roof` for DK's convex roof). Gale's
+  theorem, applied to the cone of finite measures
   ρ on Ω seen through (∫ (ω − x) dρ, −∫ (p − v(x)) dρ).
 * **Theorem 4** (`concaveClosure_lip`). The supremum of the lines of Lemma 7 is an L-Lipschitz state
   price below any given one. So V̂(η) ≤ ∫ p dμ₀ + L d_KR(η, μ₀) for every state price p; take the
@@ -254,7 +255,8 @@ The other results in any dimension, where the proofs differ from the table above
   compact Ω: means of optimal signals lie where the convex roof of an optimal state price touches
   v (`touchSet`), a compact set because beliefs on Ω are weakly compact. The condition that the
   roof of p_S is above v is stated as v(E_ν ω) ≤ ∫ p_S dν for every belief ν; the two are
-  equivalent (`forall_belief_iff_le_convexRoof`).
+  equivalent (`forall_belief_iff_le_convexRoof`). On Ω, p_S is its own roof
+  (`convexRoof_tangentPrice`), so S* is DK's set.
 
 Not formalised: the general state spaces of Sections 2–3 (beyond the posterior-mean payoff),
 Lemma 1 (not needed: here V(ν) = v(E_ν ω) directly), and the
@@ -354,6 +356,9 @@ structural results of Sections 4.4–5 (Theorems 7–8, Propositions 1–2).
     * Theorem 5 gives p̄ = p on supp μ₀, and the "only if" halves of Theorem 6 and Remark 1
       assume Ω ⊆ supp μ₀. DK take Ω = supp μ₀ throughout Section 4.
       `test/CounterMoment.lean` shows that Theorem 6 fails without this.
+    * In Theorem 6, "continuously differentiable on X" is `HasFDerivWithinAt` within X at every
+      point of X, with a derivative norm-continuous on X. X may be larger than conv Ω. For Lipschitz
+      or differentiable v, the boundedness part of `IsPayoff` is redundant.
     * Lemma 7 likewise chooses its slope point by point, not measurably.
     * Theorem 4 is one-sided, for all beliefs η, μ₀ on Ω; swapping them gives the other side.
     * The convex roof and S* are considered at means of beliefs on Ω. In finite dimensions these are

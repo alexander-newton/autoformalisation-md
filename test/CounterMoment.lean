@@ -37,6 +37,9 @@ lemma value_zero (S : Signal M) (hS : S.prior = Measure.dirac 0) : S.value v = 0
   rw [Signal.value, integral_congr_ae (g := fun _ => (0 : ℝ))
     ((meanLaw_eq S hS).mono fun m h => by simp [h, v])]
   simp
+/-- Every signal is optimal. -/
+theorem all_optimal (S : Signal M) (hS : S.prior = Measure.dirac 0) : S.IsOptimal v :=
+  fun S' h => by rw [value_zero S' (h.trans hS), value_zero S hS]
 theorem counter : (full (hbel h0)).IsOptimal v ∧
     ¬ CondM M v v' (full (hbel h0)).meanSupport (full (hbel h0)) := by
   refine ⟨fun S' h => by rw [value_zero S' (h.trans (full_prior _)), value_zero _ (full_prior _)], fun hM => ?_⟩

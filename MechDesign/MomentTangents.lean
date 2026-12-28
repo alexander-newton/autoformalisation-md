@@ -106,6 +106,24 @@ lemma exists_slope_bound (hc : ContinuousOn v' M.X) : ∃ L : NNReal, ∀ x ∈ 
   let ⟨C, hC⟩ := M.isCompact_X.exists_bound_of_continuousOn hc
   ⟨C.toNNReal, fun x hx => (hC x hx).trans (Real.le_coe_toNNReal C)⟩
 
+/-- **On the states, `p_S` is its own convex roof**, so DK's extension of `p_S` from `Ω` to `X` is
+the convex roof everywhere: `p_S` is convex (Jensen), and the point mass attains it. -/
+lemma convexRoof_tangentPrice (hv : IsPayoff M.X v) (hc : ContinuousOn v' M.X) {S : Set E}
+    (hS : S ⊆ M.X) (hne : S.Nonempty) {ω : E} (hω : ω ∈ M.Ω) :
+    convexRoof M (tangentPrice v v' S) ω = tangentPrice v v' S ω := by
+  obtain ⟨L, hL⟩ := exists_slope_bound hc
+  have hq := fun x : S => hL x (hS x.2)
+  have hlip := lipschitzWith_lineSup hS hv (q := fun x => v' x) hq hne
+  have hsp : IsStatePrice M (tangentPrice v v' S) (tangentPrice v v' S) :=
+    isStatePrice_of_convexOn
+      ((convexOn_lineSup hS hv (q := fun x => v' x) hq hne).subset (subset_univ _) M.convex_X)
+      hlip.continuous.measurable hlip.continuous.continuousOn hlip.lipschitzOnWith fun _ _ => le_rfl
+  have hδ := isBelief_dirac hω
+  have hle := convexRoof_le hsp.isPayoff hδ
+  have hge := (forall_belief_iff_le_convexRoof hsp.isPayoff).1 hsp.le _ hδ
+  simp only [integral_dirac] at hle hge
+  exact le_antisymm hle hge
+
 /-- **Theorem 6, "if"** (and Remark 1, "if"), for any prior: condition (M) with a nonempty
 `S ⊆ X` makes the signal optimal, since `p_S` is a state price that exactly covers `v` at almost
 every posterior. -/
@@ -127,8 +145,8 @@ theorem optimal_of_condM (hv : IsPayoff M.X v) (hc : ContinuousOn v' M.X) {S : S
 /-! ### Where the roof of a price touches `v` -/
 
 /-- The **touching set** of a state price, DK's `Š`: the moments `x` at which some belief with
-mean `x` costs exactly `v x`. Equivalently, the convex roof of `p` equals `v`
-(`mem_touchSet_iff`). -/
+mean `x` costs exactly `v x`. Equivalently, `x` is the mean of a belief and the convex roof of `p`
+equals `v` there (`mem_touchSet_iff`). -/
 def touchSet (M : Setting E) (v p : E → ℝ) : Set E :=
   {x | ∃ ν, IsBelief M.Ω ν ∧ ∫ ω, ω ∂ν = x ∧ ∫ ω, p ω ∂ν = v x}
 
@@ -171,6 +189,13 @@ lemma mean_eq_iff (κ : ProbabilityMeasure M.Ω) (x : E) :
   exact ⟨fun h φ => by rw [h], fun h =>
     (SeparatingDual.eq_iff_forall_dual_eq (R := ℝ)).2 h⟩
 
+/-- Having mean `x` is a closed condition on the pair (belief, `x`). -/
+lemma isClosed_mean_eq : IsClosed {z : ProbabilityMeasure M.Ω × E |
+    ∀ φ : StrongDual ℝ E, ∫ θ : M.Ω, φ θ ∂(z.1 : Measure M.Ω) = φ z.2} := by
+  simp only [ofPred_forall]
+  exact isClosed_iInter fun φ => isClosed_eq
+    ((continuous_integral φ.continuous.continuousOn).comp continuous_fst) (by fun_prop)
+
 /-- **The touching set is compact**: it is the image of a closed set of pairs (belief, mean), and
 beliefs on `Ω` are weakly compact. -/
 lemma isCompact_touchSet (hv : ContinuousOn v M.X) (hp : ContinuousOn p M.Ω) :
@@ -178,12 +203,10 @@ lemma isCompact_touchSet (hv : ContinuousOn v M.X) (hp : ContinuousOn p M.Ω) :
   set K : Set (ProbabilityMeasure M.Ω × M.X) :=
     {z | (∀ φ : StrongDual ℝ E, ∫ θ : M.Ω, φ θ ∂(z.1 : Measure M.Ω) = φ z.2) ∧
       ∫ θ : M.Ω, p θ ∂(z.1 : Measure M.Ω) = v z.2}
-  have hK : IsClosed K := by
-    refine IsClosed.and ?_ (isClosed_eq ((continuous_integral hp).comp continuous_fst)
-      (hv.domRestrict.comp continuous_snd))
-    simp only [ofPred_forall]
-    exact isClosed_iInter fun φ => isClosed_eq
-      ((continuous_integral φ.continuous.continuousOn).comp continuous_fst) (by fun_prop)
+  have hK : IsClosed K :=
+    (isClosed_mean_eq.preimage (continuous_fst.prodMk (continuous_subtype_val.comp
+      continuous_snd))).inter (isClosed_eq ((continuous_integral hp).comp continuous_fst)
+        (hv.domRestrict.comp continuous_snd))
   convert hK.isCompact.image (continuous_subtype_val.comp continuous_snd) using 1
   ext x
   constructor
@@ -195,19 +218,20 @@ lemma isCompact_touchSet (hv : ContinuousOn v M.X) (hp : ContinuousOn p M.Ω) :
     exact ⟨_, isBelief_map κ, (mean_eq_iff κ _).2 h1, (integral_map_val κ p).trans h2⟩
 
 /-- **The convex roof is attained**: the beliefs with a given mean form a compact set. -/
-lemma exists_eq_convexRoof (hp : ContinuousOn p M.Ω) {ν : Measure E} (hν : IsBelief M.Ω ν) :
+lemma exists_eq_convexRoof (hpay : IsPayoff M.Ω p) (hp : ContinuousOn p M.Ω)
+    {ν : Measure E} (hν : IsBelief M.Ω ν) :
     ∃ ν', IsBelief M.Ω ν' ∧ ∫ ω, ω ∂ν' = ∫ ω, ω ∂ν ∧
-      ∫ ω, p ω ∂ν' ≤ convexRoof M p (∫ ω, ω ∂ν) := by
+      ∫ ω, p ω ∂ν' = convexRoof M p (∫ ω, ω ∂ν) := by
   set x := ∫ ω, ω ∂ν
   obtain ⟨κ₀, hκ₀⟩ := exists_eq_map hν
   have hcl : IsClosed {κ : ProbabilityMeasure M.Ω |
-      ∀ φ : StrongDual ℝ E, ∫ θ : M.Ω, φ θ ∂(κ : Measure M.Ω) = φ x} := by
-    simp only [ofPred_forall]
-    exact isClosed_iInter fun φ => isClosed_eq (continuous_integral φ.continuous.continuousOn)
-      continuous_const
+      ∀ φ : StrongDual ℝ E, ∫ θ : M.Ω, φ θ ∂(κ : Measure M.Ω) = φ x} :=
+    isClosed_mean_eq.preimage (continuous_id.prodMk continuous_const)
   obtain ⟨κ, hκ, hmin⟩ := hcl.isCompact.exists_isMinOn
     ⟨κ₀, (mean_eq_iff κ₀ x).1 (by rw [hκ₀])⟩ (continuous_integral hp).continuousOn
-  refine ⟨_, isBelief_map κ, (mean_eq_iff κ x).2 hκ, le_convexRoof hν fun ν' hν' heq => ?_⟩
+  have hmean := (mean_eq_iff κ x).2 hκ
+  refine ⟨_, isBelief_map κ, hmean, le_antisymm (le_convexRoof hν fun ν' hν' heq => ?_)
+    (hmean ▸ convexRoof_le hpay (isBelief_map κ))⟩
   obtain ⟨κ', rfl⟩ := exists_eq_map hν'
   rw [integral_map_val, integral_map_val]
   exact hmin ((mean_eq_iff κ' x).1 heq)
@@ -221,9 +245,8 @@ lemma mem_touchSet_iff (hp : IsStatePrice M v p) {x : E} : x ∈ touchSet M v p 
     exact ⟨⟨ν, hν, rfl⟩, le_antisymm ((convexRoof_le hp.isPayoff hν).trans_eq hpν)
       ((forall_belief_iff_le_convexRoof hp.isPayoff).1 hp.le ν hν)⟩
   · rintro ⟨⟨ν, hν, rfl⟩, h⟩
-    obtain ⟨ν', hν', heq, hle⟩ := exists_eq_convexRoof hK.continuousOn hν
-    exact ⟨ν', hν', heq, le_antisymm (hle.trans_eq h)
-      ((congrArg v heq).symm.trans_le (hp.le ν' hν'))⟩
+    obtain ⟨ν', hν', heq, hle⟩ := exists_eq_convexRoof hp.isPayoff hK.continuousOn hν
+    exact ⟨ν', hν', heq, hle.trans h⟩
 
 end compact
 
@@ -235,8 +258,7 @@ lemma tangent_le (hp : IsStatePrice M v p) {x : E} (hx : x ∈ touchSet M v p)
     v x + v' x (ω - x) ≤ p ω := by
   have hxX := touchSet_subset hx
   obtain ⟨ν, hν, hmean, hcost⟩ := hx
-  have hδ : IsBelief M.Ω (Measure.dirac ω) :=
-    ⟨inferInstance, (ae_dirac_iff M.isCompact_Ω.measurableSet).2 hω⟩
+  have hδ := isBelief_dirac hω
   set γ : ℝ → E := fun t => x + t • (ω - x)
   have hcover : ∀ t ∈ Icc (0 : ℝ) 1, v (γ t) ≤ (p ω - v x) * t + v x := fun t ht => by
     have h := hp.le _ (hδ.mixture ht hν)
@@ -366,7 +388,7 @@ theorem optimal_iff_condM {Sg : Signal M} (hfull : M.Ω ⊆ Sg.prior.support) :
 
 /-- DK's **maximal set of optimal moments**, `S* = {x | p_{supp π*_X}(x) = v x}`, built from one
 optimal signal `π*`: the means of beliefs at which the convex roof of `p_{supp π*_X}` equals
-`v`. -/
+`v`. (On `Ω` the roof is `p_{supp π*_X}` itself, `convexRoof_tangentPrice`.) -/
 def maxMoments (v : E → ℝ) (v' : E → StrongDual ℝ E) (Sstar : Signal M) : Set E :=
   {x | (∃ ν, IsBelief M.Ω ν ∧ ∫ ω, ω ∂ν = x) ∧
     convexRoof M (tangentPrice v v' Sstar.meanSupport) x = v x}

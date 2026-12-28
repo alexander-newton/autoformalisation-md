@@ -87,4 +87,7 @@ theorem thm3 : Superdifferentiable M v μ ∧ BoundedSteepness M v μ := by
 theorem rem1 : (full hμ).meanSupport ⊆ maxMoments v v' (full hμ) ∧
     CondM M v v' (maxMoments v v' (full hμ)) (full hμ) :=
   (optimal_iff_maxMoments hv hd hc (by rw [full_prior]; exact hfull) full_opt rfl).1 full_opt
+/-- The "if" half of Theorem 6 recovers optimality from condition (M). -/
+theorem converse : (full hμ).IsOptimal v :=
+  optimal_of_condM hv hc Signal.meanSupport_subset Signal.meanSupport_nonempty condM_full
 end

@@ -73,6 +73,11 @@ structure Setting (E : Type*) [NormedAddCommGroup E] [NormedSpace ℝ E] where
   convex_X : Convex ℝ X
   subset : Ω ⊆ X
 
+/-- The point mass at a state is a belief. -/
+lemma isBelief_dirac [BorelSpace E] {M : Setting E} {ω : E} (hω : ω ∈ M.Ω) :
+    IsBelief M.Ω (Measure.dirac ω) :=
+  ⟨inferInstance, (ae_dirac_iff M.isCompact_Ω.measurableSet).2 hω⟩
+
 /-- The mean of a belief on `Ω` lies in `X`. -/
 lemma Setting.mean_mem [BorelSpace E] [SecondCountableTopology E] [CompleteSpace E]
     (M : Setting E) {ν : Measure E} (hν : IsBelief M.Ω ν) : ∫ x, x ∂ν ∈ M.X :=
