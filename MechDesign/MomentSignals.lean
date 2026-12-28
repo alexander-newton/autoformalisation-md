@@ -160,12 +160,8 @@ lemma ae_iff_ae_posterior {P : E × E → Prop} (hP : MeasurableSet {z | P z}) :
   simp
 
 /-- Posteriors are beliefs on `Ω`. -/
-lemma ae_isBelief_posterior : ∀ᵐ m ∂S.meanLaw, IsBelief M.Ω (S.posterior m) := by
-  have h : ∀ᵐ z ∂S.meanLaw ⊗ₘ S.posterior, z.2 ∈ M.Ω := by
-    rw [S.disintegrate]
-    exact (ae_map_iff measurable_swap.aemeasurable
-      (M.isCompact_Ω.measurableSet.preimage measurable_snd)).2 S.state_mem
-  exact (Measure.ae_ae_of_ae_compProd h).mono fun m hm => ⟨inferInstance, hm⟩
+lemma ae_isBelief_posterior : ∀ᵐ m ∂S.meanLaw, IsBelief M.Ω (S.posterior m) :=
+  (S.ae_ae_posterior S.state_mem).mono fun _ h => ⟨inferInstance, h⟩
 
 /-- The state minus the moment is integrable under the joint law. -/
 lemma integrable_sub : Integrable (fun z : E × E => z.2 - z.1) (S.meanLaw ⊗ₘ S.posterior) := by

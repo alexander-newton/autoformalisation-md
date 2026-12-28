@@ -68,12 +68,14 @@ lemma full_opt : (full hμ).IsOptimal v := fun S' h => by
 /-- Theorem 6 -/
 theorem condM_full : CondM M v v' (full hμ).meanSupport (full hμ) :=
   (optimal_iff_condM hv hd hc (by rw [full_prior]; exact hfull)).1 full_opt
-/-- Corollary 2, then Theorem 5 -/
-theorem thm5 : ∃ (p pM : P → ℝ), IsStatePrice M v p ∧ EqOn pM p μ.support ∧ LipschitzWith 2 pM ∧
-    (full hμ).value v = ∫ ω, pM ω ∂μ := by
+/-- Corollary 2, then Theorem 5 with Borel slopes, and its converse. -/
+theorem thm5 : ∃ (p pM : P → ℝ) (q : P → StrongDual ℝ P), IsStatePrice M v p ∧
+    EqOn pM p μ.support ∧ LipschitzWith 2 pM ∧ Measurable q ∧
+    (∀ᵐ z ∂(full hμ).π, pM z.1 = v z.2 + q z.2 (z.1 - z.2)) ∧ (full hμ).IsOptimal v := by
   obtain ⟨p, hp, hopt⟩ := exists_optimal_statePrice hμ hv hlip
-  obtain ⟨pM, q, h1, h2, h3, h4⟩ := momentPrice_spec hμ hv hlip hp hopt
-  exact ⟨p, pM, hp, h1, h2.2.1, (h4 _ (full_prior hμ) full_opt).1⟩
+  obtain ⟨pM, q, h1, h2, ⟨h3, h4, h5⟩, h6⟩ := momentPrice_spec_borel hμ hv hlip hp hopt
+  have h7 := (h6 _ (full_prior hμ) full_opt).2
+  exact ⟨p, pM, q, hp, h1, h2.2.1, h3, h7, optimal_of_lines hv (fun x _ => h4 x) h5 h7⟩
 /-- Theorem 4 -/
 theorem thm4 {η : Measure P} (hη : IsBelief M.Ω η) :
     concaveClosure M v η - concaveClosure M v μ ≤ 2 * krDist η μ :=
@@ -90,8 +92,8 @@ theorem rem1 : (full hμ).meanSupport ⊆ maxMoments v v' (full hμ) ∧
 /-- The "if" half of Theorem 6 recovers optimality from condition (M). -/
 theorem converse : (full hμ).IsOptimal v :=
   optimal_of_condM hv hc Signal.meanSupport_subset Signal.meanSupport_nonempty condM_full
-/-- Lemma 7 with Borel slopes. -/
-theorem lem7 : ∃ q : P → StrongDual ℝ P, Measurable q ∧ (∀ x, ‖q x‖ ≤ 2) ∧ ∀ x ∈ M.X, ∀ ν,
-    IsBelief M.Ω ν → v x + q x (∫ ω, ω ∂ν - x) ≤ convexRoof M v (∫ ω, ω ∂ν) :=
+/-- Lemma 7 with Borel slopes, on the convex hull of the states. -/
+theorem lem7 : ∃ q : P → StrongDual ℝ P, Measurable q ∧ (∀ x, ‖q x‖ ≤ 2) ∧ ∀ x ∈ M.X,
+    ∀ y ∈ convexHull ℝ M.Ω, v x + q x (y - x) ≤ convexRoof M v y :=
   hprice.exists_measurable_lines_roof hlip
 end

@@ -51,6 +51,20 @@ lemma isClosed_reach (hF : IsClosed F) (hφ : Continuous φ) {C : Set K} (hC : I
   · rintro ⟨k, hk, hF, ha⟩; exact ⟨(x, k), ⟨⟨hF, hk⟩, ha⟩, rfl⟩
   · rintro ⟨⟨x, k⟩, ⟨⟨hF, hk⟩, ha⟩, rfl⟩; exact ⟨k, hk, hF, ha⟩
 
+/-- If `C` reaches every rational level above `c` at `x`, it reaches `c` itself: take a cheapest
+point of the compact set `F x ∩ C`. -/
+lemma mem_reach_of_forall_rat (hF : IsClosed F) (hφ : Continuous φ) {C : Set K} (hC : IsClosed C)
+    {x : X} {c : ℝ} (h : ∀ a : ℚ, c ≤ a → x ∈ reach F φ C a) : x ∈ reach F φ C c := by
+  have hcomp : IsCompact {k | k ∈ C ∧ (x, k) ∈ F} :=
+    (hC.inter (hF.preimage (Continuous.prodMk_right x))).isCompact
+  obtain ⟨a, ha⟩ := exists_rat_gt c
+  obtain ⟨k₀, hk₀C, hk₀, -⟩ := h a ha.le
+  obtain ⟨k, ⟨hkC, hk⟩, hkmin⟩ := hcomp.exists_isMinOn ⟨k₀, hk₀C, hk₀⟩ hφ.continuousOn
+  refine ⟨k, hkC, hk, le_of_forall_gt_imp_ge_of_dense fun b hb => ?_⟩
+  obtain ⟨a, ha, hab⟩ := exists_rat_btwn hb
+  obtain ⟨k', hk'C, hk', hle⟩ := h a ha.le
+  exact ((hkmin ⟨hk'C, hk'⟩).trans hle).trans hab.le
+
 /-- **The unique minimiser of a continuous function on the sections of a closed set is Borel.** -/
 theorem measurable_of_unique_min [MeasurableSpace X] [BorelSpace X] [MeasurableSpace K]
     [BorelSpace K] (hF : IsClosed F) (hφ : Continuous φ) {q : X → K} (hq : ∀ x, (x, q x) ∈ F)
@@ -67,18 +81,8 @@ theorem measurable_of_unique_min [MeasurableSpace X] [BorelSpace X] [MeasurableS
       by_contra hlt
       exact hlt ((hmin x k hk (ha.trans (not_le.1 hlt).le)) ▸ ha)
     · intro h
-      -- a cheapest point of `F x ∩ C` costs no more than `q x`, so it is `q x`
-      have hcomp : IsCompact {k | k ∈ C ∧ (x, k) ∈ F} :=
-        (hC.inter (hF.preimage (Continuous.prodMk_right x))).isCompact
-      have hreach : ∀ a : ℚ, φ (q x) ≤ a → x ∈ reach F φ C a := fun a ha =>
+      obtain ⟨k, hkC, hk, hle⟩ := mem_reach_of_forall_rat hF hφ hC fun a ha =>
         (h a).resolve_left fun hn => hn ⟨q x, trivial, hq x, ha⟩
-      obtain ⟨a, ha⟩ := exists_rat_gt (φ (q x))
-      obtain ⟨k₀, hk₀C, hk₀, -⟩ := hreach a ha.le
-      obtain ⟨k, ⟨hkC, hk⟩, hkmin⟩ := hcomp.exists_isMinOn ⟨k₀, hk₀C, hk₀⟩ hφ.continuousOn
-      have hle : φ k ≤ φ (q x) := le_of_forall_gt_imp_ge_of_dense fun b hb => by
-        obtain ⟨a, ha, hab⟩ := exists_rat_btwn hb
-        obtain ⟨k', hk'C, hk', hle⟩ := hreach a ha.le
-        exact ((hkmin ⟨hk'C, hk'⟩).trans hle).trans hab.le
       exact hmin x k hk hle ▸ hkC
   rw [hset]
   exact .iInter fun a => (isClosed_reach hF hφ isClosed_univ _).measurableSet.compl.union

@@ -206,6 +206,26 @@ lemma isClosed_slopesAt (hv : ContinuousOn v M.X) :
   exact isClosed_biInter fun ω _ =>
     isClosed_le ((hv.domRestrict.comp continuous_fst).add (hcont ω)) continuous_const
 
+/-- Functionals chosen measurably on `X` extend by zero to `E`. -/
+lemma exists_extension {q : M.X → StrongDual ℝ E} (hq : ∀ x, ‖q x‖ ≤ L)
+    (hqm : ∀ y, Measurable fun x => q x y) : ∃ Q : E → StrongDual ℝ E, (∀ x : M.X, Q x = q x) ∧
+      (∀ x, ‖Q x‖ ≤ L) ∧ ∀ y, Measurable fun x => Q x y := by
+  set Q : E → StrongDual ℝ E := Function.extend (Subtype.val : M.X → E) q 0
+  have hval : ∀ x : M.X, Q x = q x := Subtype.val_injective.extend_apply q 0
+  have hoff : ∀ x ∉ M.X, Q x = 0 := fun x hx =>
+    Function.extend_apply' _ _ _ fun ⟨y, hy⟩ => hx (hy ▸ y.2)
+  refine ⟨Q, hval, fun x => ?_, fun y => ?_⟩
+  · by_cases hx : x ∈ M.X
+    · exact hval ⟨x, hx⟩ ▸ hq _
+    · simp [hoff x hx]
+  · convert (MeasurableEmbedding.subtype_coe M.isCompact_X.measurableSet).measurable_extend (hqm y)
+      (measurable_const (a := (0 : ℝ))) using 1
+    ext x
+    by_cases hx : x ∈ M.X
+    · exact (congrArg (· y) (hval ⟨x, hx⟩)).trans
+        (Subtype.val_injective.extend_apply (fun x : M.X => q x y) _ ⟨x, hx⟩).symm
+    · rw [hoff x hx, Function.extend_apply' _ _ _ fun ⟨z, hz⟩ => hx (hz ▸ z.2)]; rfl
+
 /-- **Lemma 7 with measurable slopes.** The slopes `q x` of the lines through `(x, v x)` below a
 state price can be chosen with `x ↦ q x y` measurable for every `y`: they form convex sets with
 weak-* closed graph, so `MeanPersuasion.exists_measurable_functional` applies. -/
@@ -217,35 +237,31 @@ theorem IsStatePrice.exists_measurable_lines (hp : IsStatePrice M v p)
     (fun x => slopesAt M v p x) (fun x => convex_slopesAt _)
     (fun x => let ⟨r, hr, hle⟩ := hp.exists_line hL x.2; ⟨r, hle, hr⟩)
     (isClosed_slopesAt hL.continuousOn)
-  -- extend `q` by zero off `X`
-  have hX := M.isCompact_X.measurableSet
-  set Q : E → StrongDual ℝ E := Function.extend (Subtype.val : M.X → E) q 0
-  have hval : ∀ x : M.X, Q x = q x :=
-    Subtype.val_injective.extend_apply q 0
-  have hoff : ∀ x ∉ M.X, Q x = 0 := fun x hx =>
-    Function.extend_apply' _ _ _ fun ⟨y, hy⟩ => hx (hy ▸ y.2)
-  refine ⟨Q, fun x => ?_, fun y => ?_, fun x hx => ?_⟩
-  · by_cases hx : x ∈ M.X
-    · exact hval ⟨x, hx⟩ ▸ (hq _).2
-    · simp [hoff x hx]
-  · convert (MeasurableEmbedding.subtype_coe hX).measurable_extend (hqm y)
-      (measurable_const (a := (0 : ℝ))) using 1
-    ext x
-    by_cases hx : x ∈ M.X
-    · exact (congrArg (· y) (hval ⟨x, hx⟩)).trans
-        (Subtype.val_injective.extend_apply (fun x : M.X => q x y) _ ⟨x, hx⟩).symm
-    · rw [hoff x hx, Function.extend_apply' _ _ _ fun ⟨z, hz⟩ => hx (hz ▸ z.2)]; rfl
-  · exact hval ⟨x, hx⟩ ▸ (hq ⟨x, hx⟩).1
+  obtain ⟨Q, hQ, hQL, hQm⟩ := exists_extension (fun x => (hq x).2) hqm
+  exact ⟨Q, hQL, hQm, fun x hx => hQ ⟨x, hx⟩ ▸ (hq ⟨x, hx⟩).1⟩
 
-/-- **Lemma 7** as DK state it: measurable slopes, and lines below the convex roof of the price at
-every mean of a belief. In finite dimensions `q` is Borel. -/
+/-- Every point of the convex hull of the states is the mean of a belief: point masses have their
+state as mean, and mixtures mix means. -/
+lemma exists_belief {y : E} (hy : y ∈ convexHull ℝ M.Ω) :
+    ∃ ν, IsBelief M.Ω ν ∧ ∫ ω, ω ∂ν = y := by
+  refine convexHull_min (t := {y | ∃ ν, IsBelief M.Ω ν ∧ ∫ ω, ω ∂ν = y})
+    (fun ω hω => ⟨_, isBelief_dirac hω, by simp⟩) ?_ hy
+  rintro _ ⟨ν, hν, rfl⟩ _ ⟨ν', hν', rfl⟩ a b ha hb hab
+  obtain rfl : b = 1 - a := by linarith
+  have ha' : a ∈ Icc (0 : ℝ) 1 := ⟨ha, by linarith⟩
+  exact ⟨_, hν.mixture ha' hν',
+    integral_mixture ha' (hν.integrable_id M.isCompact_Ω) (hν'.integrable_id M.isCompact_Ω)⟩
+
+/-- **Lemma 7** as DK state it, in finite dimensions: Borel slopes `‖q x‖ ≤ L`, with lines below the
+convex roof of the price on the convex hull of `Ω`. -/
 theorem IsStatePrice.exists_measurable_lines_roof [FiniteDimensional ℝ E]
     (hp : IsStatePrice M v p) (hL : LipschitzOnWith L v M.X) :
     ∃ q : E → StrongDual ℝ E, Measurable q ∧ (∀ x, ‖q x‖ ≤ L) ∧
-      ∀ x ∈ M.X, ∀ ν, IsBelief M.Ω ν → v x + q x (∫ ω, ω ∂ν - x) ≤ convexRoof M p (∫ ω, ω ∂ν) :=
-  let ⟨q, hq, hqm, hle⟩ := hp.exists_measurable_lines hL
-  ⟨q, MeanPersuasion.measurable_of_forall_apply hqm, hq, fun x hx _ hν =>
-    line_le_convexRoof hp.isPayoff (hle x hx) hν⟩
+      ∀ x ∈ M.X, ∀ y ∈ convexHull ℝ M.Ω, v x + q x (y - x) ≤ convexRoof M p y := by
+  obtain ⟨q, hq, hqm, hle⟩ := hp.exists_measurable_lines hL
+  refine ⟨q, MeanPersuasion.measurable_of_forall_apply hqm, hq, fun x hx y hy => ?_⟩
+  obtain ⟨ν, hν, rfl⟩ := exists_belief hy
+  exact line_le_convexRoof hp.isPayoff (hle x hx) hν
 
 /-- **A cheaper Lipschitz price**: below every state price on `Ω` lies the supremum of its
 supporting lines through `v`, with measurable slopes at most `L`. -/
@@ -347,8 +363,8 @@ the support of the prior, with:
 * (i) `pM` convex, `L`-Lipschitz and above `v` on `X`;
 * (ii) `pM(y) = sup_x (v x + q x (y - x))` for measurable slopes `‖q x‖ ≤ L`;
 and every optimal signal pays `∫ pM dμ₀` and has `pM(θ) = v m + q m (θ - m)` almost surely.
-(Measurable means that `x ↦ q x y` is, for every `y`. In finite dimensions `q` is then Borel, by
-`MeanPersuasion.measurable_of_forall_apply`.) -/
+(Measurable means that `x ↦ q x y` is, for every `y`. In finite dimensions `q` is then Borel,
+`momentPrice_spec_borel`.) -/
 theorem momentPrice_spec (hμ : IsBelief M.Ω μ) (hv : IsPayoff M.X v)
     (hL : LipschitzOnWith L v M.X) (hp : IsStatePrice M v p)
     (hopt : ∫ x, p x ∂μ = stateValue M v μ) :
@@ -380,6 +396,18 @@ theorem momentPrice_spec (hμ : IsBelief M.Ω μ) (hv : IsPayoff M.X v)
   exact ((integral_eq_iff_of_ae_le hi (hsp.isPayoff.integrable hb)
     (ae_of_all _ fun θ => line_le_lineSup subset_rfl hv hq' ⟨m, hm⟩ θ)).1
       (hint.trans hslack)).mono fun θ h => h.symm
+
+/-- **Theorem 5** in finite dimensions, with Borel slopes `q`, as DK state it. -/
+theorem momentPrice_spec_borel [FiniteDimensional ℝ E] (hμ : IsBelief M.Ω μ)
+    (hv : IsPayoff M.X v) (hL : LipschitzOnWith L v M.X) (hp : IsStatePrice M v p)
+    (hopt : ∫ x, p x ∂μ = stateValue M v μ) :
+    ∃ (pM : E → ℝ) (q : E → StrongDual ℝ E), EqOn pM p μ.support ∧
+      (ConvexOn ℝ univ pM ∧ LipschitzWith L pM ∧ ∀ x ∈ M.X, v x ≤ pM x) ∧
+      (Measurable q ∧ (∀ x, ‖q x‖ ≤ L) ∧ ∀ y, pM y = ⨆ x : M.X, (v x + q x (y - x))) ∧
+      ∀ S : Signal M, S.prior = μ → S.IsOptimal v →
+        S.value v = ∫ ω, pM ω ∂μ ∧ ∀ᵐ z ∂S.π, pM z.1 = v z.2 + q z.2 (z.1 - z.2) := by
+  obtain ⟨pM, q, h1, h2, ⟨h3, h4⟩, h5⟩ := momentPrice_spec hμ hv hL hp hopt
+  exact ⟨pM, q, h1, h2, ⟨MeanPersuasion.measurable_of_forall_apply h3, h4⟩, h5⟩
 
 /-- **Theorem 5, converse via (i)**: if a signal pays in full a convex price for moments above `v`,
 continuous on `X` and Lipschitz on `Ω`, it is optimal. (`v` need only be measurable and

@@ -26,7 +26,7 @@ special case of the paper's result, or carries an extra hypothesis, this README 
 | **Dworczak–Kolotilin (2024)** in any dimension: Theorem 1 (moment persuasion), complementary slackness, verification | `MomentSignals.lean` | `MomentPersuasion.Signal.value_le`, `Signal.ae_mean_posterior`, `Signal.value_eq_iff`, `Signal.optimal_of_slack` |
 | **Dworczak–Kolotilin (2024)** in any dimension: Theorem 2 (no gap, an optimal signal exists) and Corollary 1, moment persuasion | `MomentDuality.lean` | `MomentPersuasion.exists_optimal_signal`, `complementary_slackness`, `exists_isStatePrice_le` |
 | **Dworczak–Kolotilin (2024)** in any dimension: Theorem 3 (dual attainment iff bounded steepness) | `MomentAttainment.lean` | `MomentPersuasion.dual_attainment_tfae` |
-| **Dworczak–Kolotilin (2024)** in any dimension: Lemma 7, Theorems 4–5, Corollary 2 (prices for moments, with measurable slopes) | `MomentLines.lean`, `MeasurableSlopes.lean` | `MomentPersuasion.momentPrice_spec`, `IsStatePrice.exists_line`, `IsStatePrice.exists_measurable_lines_roof`, `MeanPersuasion.exists_measurable_functional`, `concaveClosure_lip`, `exists_optimal_statePrice`, `optimal_of_momentPrice`, `optimal_of_lines` |
+| **Dworczak–Kolotilin (2024)** in any dimension: Lemma 7, Theorems 4–5, Corollary 2 (prices for moments, with measurable slopes) | `MomentLines.lean`, `MeasurableSlopes.lean` | `MomentPersuasion.momentPrice_spec`, `momentPrice_spec_borel`, `IsStatePrice.exists_line`, `IsStatePrice.exists_measurable_lines_roof`, `MeanPersuasion.exists_measurable_functional`, `concaveClosure_lip`, `exists_optimal_statePrice`, `optimal_of_momentPrice`, `optimal_of_lines` |
 | **Dworczak–Kolotilin (2024)** in any dimension: Theorem 6, Remark 1 (prices from tangents) | `MomentTangents.lean` | `MomentPersuasion.optimal_iff_condM`, `optimal_iff_maxMoments`, `optimal_of_condM` |
 | **Dworczak–Kolotilin**, continuum of states: weak duality and the verification theorem (sufficiency of complementary slackness) | `MeanPersuasion.lean` | `MeanPersuasion.Signal.value_le`, `Signal.optimal_of_slack`, `full_optimal`, `silent_optimal` |
 | **Dworczak–Kolotilin (2024)**, Theorems 1–2 and Corollary 1, with state prices | `StatePrices.lean` | `MeanPersuasion.Signal.value_le_statePrice`, `exists_optimal_signal_stateValue`, `complementary_slackness` |
@@ -347,7 +347,7 @@ structural results of Sections 4.4–5 (Theorems 7–8, Propositions 1–2).
   `MomentPrices.lean`, `TangentPrices.lean`).
   * Only the moment case V(ν) = v(E_ν ω). The other bullets concern the one-dimensional files, Ω = X = [0, 1].
   * **Any dimension** (`Moment*.lean` in namespace `MomentPersuasion`: `MomentSignals`,
-    `MomentDuality`, `MomentAttainment`, `MomentLines`, `MomentTangents`). A compact Ω inside a
+    `MomentDuality`, `MomentAttainment`, `MomentLines`, `MomentTangents`; also `MeasurableSlopes`). A compact Ω inside a
     compact convex X in a separable Banach space, with DK's martingale constraint. Theorems 1–6,
     Corollaries 1–2, Lemma 7 and Remark 1 are proved for payoffs of the posterior mean.
     * The primal is DK's (P_M), over joint laws of (θ, m), not over distributions of posteriors.
@@ -357,7 +357,8 @@ structural results of Sections 4.4–5 (Theorems 7–8, Propositions 1–2).
       `test/NoOptimum.lean` give counterexamples to Theorem 2 and Corollary 1 otherwise.
     * In Theorem 5 (ii) and Lemma 7, "q is measurable" means that x ↦ q(x)·y is measurable for every y
       (weak-* measurability, natural for functionals on a Banach space). In finite dimensions this
-      makes q Borel (`measurable_of_forall_apply`), as DK state.
+      makes q Borel (`momentPrice_spec_borel`, `exists_measurable_lines_roof`), as DK state. Slopes are linear
+      functionals rather than vectors of ℝᴺ, and are bounded by L on the whole space.
     * Theorem 5 gives p̄ = p on supp μ₀, and the "only if" halves of Theorem 6 and Remark 1
       assume Ω ⊆ supp μ₀. DK take Ω = supp μ₀ throughout Section 4.
       `test/CounterMoment.lean` shows that Theorem 6 fails without this.
@@ -365,8 +366,9 @@ structural results of Sections 4.4–5 (Theorems 7–8, Propositions 1–2).
       point of X, with a derivative norm-continuous on X. X may be larger than conv Ω. For Lipschitz
       or differentiable v, the boundedness part of `IsPayoff` is redundant.
     * Theorem 4 is one-sided, for all beliefs η, μ₀ on Ω; swapping them gives the other side.
-    * The convex roof and S* are considered at means of beliefs on Ω. In finite dimensions these are
-      the points of conv Ω, DK's X (not proved here).
+    * The convex roof and S* are considered at means of beliefs on Ω. Every point of conv Ω is one
+      (`exists_belief`). In finite dimensions there are no others, so this is DK's X, but that half
+      is not proved here.
   * DK's convention is Ω = supp μ₀. Here the state space is [0, 1] and the prior may lack full
     support; state prices are constrained on all beliefs on [0, 1]. Accordingly Theorem 5 says
     p̄ = p on supp μ₀ (DK: on Ω), and the "only if" directions of Theorem 6 and Remark 1 assume
