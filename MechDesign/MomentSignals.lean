@@ -83,7 +83,8 @@ lemma Setting.mean_mem [BorelSpace E] [SecondCountableTopology E] [CompleteSpace
 /-! ### Signals and posteriors -/
 
 /-- A **signal**, DK's `π ∈ Π(μ₀)`: a joint law of the state `θ ∈ Ω` and the moment `m ∈ X`, in
-which `m` is the conditional mean of `θ`. -/
+which `m` is the conditional mean of `θ`. (The prior is read off as `S.prior`, so `Π(μ₀)` is the
+set of signals with `S.prior = μ₀`.) -/
 structure Signal (M : Setting E) where
   π : Measure (E × E)
   [isProb : IsProbabilityMeasure π]
@@ -242,6 +243,23 @@ lemma silent_prior (hμ : IsBelief M.Ω μ) : (silent hμ).prior = μ := by
   change (μ.map fun x => (x, ∫ y, y ∂μ)).map Prod.fst = μ
   rw [Measure.map_map measurable_fst (by fun_prop)]; exact Measure.map_id
 
+omit [CompleteSpace E] in
+/-- Full disclosure is worth the expected payoff of the state. -/
+lemma full_value (hμ : IsBelief M.Ω μ) (v : E → ℝ) : (full hμ).value v = ∫ x, v x ∂μ := by
+  have : (full hμ).meanLaw = μ := by
+    change (μ.map fun x => (x, x)).map Prod.snd = μ
+    rw [Measure.map_map measurable_snd (by fun_prop)]; exact Measure.map_id
+  rw [Signal.value, this]
+
+/-- No disclosure is worth the payoff of the prior mean. -/
+lemma silent_value (hμ : IsBelief M.Ω μ) {v : E → ℝ} (hv : Measurable v) :
+    (silent hμ).value v = v (∫ x, x ∂μ) := by
+  have := hμ.isProb
+  change ∫ m, v m ∂((μ.map fun x => (x, ∫ y, y ∂μ)).map Prod.snd) = _
+  rw [Measure.map_map measurable_snd (by fun_prop),
+    integral_map (by fun_prop) hv.aestronglyMeasurable]
+  simp
+
 end disclosure
 
 /-! ### State prices and weak duality -/
@@ -251,8 +269,8 @@ section dual
 variable (M : Setting E) (v p : E → ℝ)
 
 /-- A **state price**, a feasible point of DK's dual (D): Lipschitz on `Ω`, and covering the payoff
-of every belief `ν` on `Ω`, `v(E_ν ω) ≤ ∫ p dν`. (`p` is taken measurable on `E`; only its values
-on `Ω` matter.) -/
+of every belief `ν` on `Ω`, `v(E_ν ω) ≤ ∫ p dν`. (`p` is taken measurable on `E`, which is no
+loss: a Lipschitz function on `Ω` extends to a Lipschitz function on `E`.) -/
 structure IsStatePrice : Prop where
   lipschitz : ∃ K, LipschitzOnWith K p M.Ω
   measurable : Measurable p
@@ -289,8 +307,8 @@ theorem Signal.value_eq_iff (hv : IsPayoff M.X v) (hp : IsStatePrice M v p) :
   exact integral_eq_iff_of_ae_le (hv.integrable S.isBelief_meanLaw)
     (S.integrable_posterior hp.isPayoff) (Signal.ae_le_posterior hp)
 
-/-- **Verification**: a signal and a state price that satisfy complementary slackness are both
-optimal, the "if" direction of DK's Corollary 1. -/
+/-- **Verification**: a signal and a state price that satisfy complementary slackness at almost
+every posterior are both optimal, the "if" direction of DK's Corollary 1. -/
 theorem Signal.optimal_of_slack (hv : IsPayoff M.X v) (hp : IsStatePrice M v p)
     (h : ∀ᵐ m ∂S.meanLaw, v m = ∫ θ, p θ ∂S.posterior m) :
     (∀ S' : Signal M, S'.prior = S.prior → S'.value v ≤ S.value v) ∧
@@ -299,12 +317,13 @@ theorem Signal.optimal_of_slack (hv : IsPayoff M.X v) (hp : IsStatePrice M v p)
   exact ⟨fun S' hS' => heq ▸ hS' ▸ Signal.value_le hv hp, fun q hq => heq ▸ Signal.value_le hv hq⟩
 
 /-- **A convex price for moments is a state price**: by Jensen, `∫ p dν ≥ p(E_ν ω) ≥ v(E_ν ω)`. -/
-lemma isStatePrice_of_convexOn (hconv : ConvexOn ℝ M.X p) (hm : Measurable p) {K : NNReal}
-    (hK : LipschitzOnWith K p M.X) (hle : ∀ x ∈ M.X, v x ≤ p x) : IsStatePrice M v p := by
-  have hpay : IsPayoff M.X p := ⟨hm, M.isCompact_X.exists_bound_of_continuousOn hK.continuousOn⟩
-  refine ⟨⟨K, hK.mono M.subset⟩, hm, fun ν hν => (hle _ (M.mean_mem hν)).trans ?_⟩
+lemma isStatePrice_of_convexOn (hconv : ConvexOn ℝ M.X p) (hm : Measurable p)
+    (hc : ContinuousOn p M.X) {K : NNReal} (hK : LipschitzOnWith K p M.Ω)
+    (hle : ∀ x ∈ M.X, v x ≤ p x) : IsStatePrice M v p := by
+  have hpay : IsPayoff M.X p := ⟨hm, M.isCompact_X.exists_bound_of_continuousOn hc⟩
+  refine ⟨⟨K, hK⟩, hm, fun ν hν => (hle _ (M.mean_mem hν)).trans ?_⟩
   have := hν.isProb
-  exact hconv.map_integral_le hK.continuousOn M.isCompact_X.isClosed
+  exact hconv.map_integral_le hc M.isCompact_X.isClosed
     (hν.mem.mono fun _ hx => M.subset hx) (hν.integrable_id M.isCompact_Ω)
     ((hpay.mono M.subset).integrable hν)
 

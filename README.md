@@ -23,7 +23,7 @@ special case of the paper's result, or carries an extra hypothesis, this README 
 | **Kolotilin (2018); Dworczak–Martini (2019)**: strong persuasion duality, continuum of states (posterior-mean case of Dworczak–Kolotilin 2024) | `MeanDuality.lean` | `MeanPersuasion.strong_duality`, `PosteriorMeans.value_le`, `Signal.value_le_priceValue`, `priceValue_of_convexOn` |
 | **Strassen (1965) on [0, 1]**: every distribution of posterior means comes from a signal; an optimal signal exists | `Strassen.lean` | `MeanPersuasion.PosteriorMeans.exists_signal`, `exists_optimal_signal` |
 | **The best price exists** for Lipschitz V (dual attainment; the one-dimensional case of Dworczak–Kolotilin 2024, Corollary 2 and Theorem 5) | `PriceAttainment.lean` | `MeanPersuasion.exists_optimal_price` |
-| **Dworczak–Kolotilin (2024)** in any dimension: Theorem 1, complementary slackness, verification | `MomentSignals.lean` | `MomentPersuasion.Signal.value_le`, `Signal.ae_mean_posterior`, `Signal.value_eq_iff`, `Signal.optimal_of_slack` |
+| **Dworczak–Kolotilin (2024)** in any dimension: Theorem 1 (moment persuasion), complementary slackness, verification | `MomentSignals.lean` | `MomentPersuasion.Signal.value_le`, `Signal.ae_mean_posterior`, `Signal.value_eq_iff`, `Signal.optimal_of_slack` |
 | **Dworczak–Kolotilin**, continuum of states: weak duality and the verification theorem (sufficiency of complementary slackness) | `MeanPersuasion.lean` | `MeanPersuasion.Signal.value_le`, `Signal.optimal_of_slack`, `full_optimal`, `silent_optimal` |
 | **Dworczak–Kolotilin (2024)**, Theorems 1–2 and Corollary 1, with state prices | `StatePrices.lean` | `MeanPersuasion.Signal.value_le_statePrice`, `exists_optimal_signal_stateValue`, `complementary_slackness` |
 | **Dworczak–Kolotilin (2024)**, Theorem 3: dual attainment iff bounded steepness | `DualAttainment.lean` | `MeanPersuasion.dual_attainment_tfae`, `gale` |
@@ -230,7 +230,7 @@ over 1-Lipschitz test functions vanishing at 0 (`krDist`).
 | Remark 1 (the maximal set S* of optimal moments) | `optimal_iff_maxMoments` | DK's. |
 
 Not formalised: the general state spaces of Sections 2–3 (beyond the posterior-mean payoff),
-multidimensional moments, Lemma 1 (not needed: here V(ν) = v(E_ν ω) directly), and the
+Theorems 2–6 with multidimensional moments, Lemma 1 (not needed: here V(ν) = v(E_ν ω) directly), and the
 structural results of Sections 4.4–5 (Theorems 7–8, Propositions 1–2).
 
 ## Scope (read before citing)
@@ -310,12 +310,13 @@ structural results of Sections 4.4–5 (Theorems 7–8, Propositions 1–2).
     it follows from the mean condition (checked in the red-team audit, not in the library).
 * **Dworczak–Kolotilin (2024)** (`StatePrices.lean`, `DualAttainment.lean`,
   `MomentPrices.lean`, `TangentPrices.lean`).
-  * Only the one-dimensional moment case: Ω = X = [0, 1] and V(ν) = v(E_ν ω).
+  * Only the moment case V(ν) = v(E_ν ω). Theorems 2–6 are one-dimensional, Ω = X = [0, 1].
   * **Any dimension** (`MomentSignals.lean`, namespace `MomentPersuasion`) is a first stage. It has
     a compact Ω inside a compact convex X in a separable Banach space, with DK's martingale
-    constraint. It proves Theorem 1, its equality case, and the "if" half of Corollary 1. Not yet
-    done: Theorems 2–6 and the "only if" half of Corollary 1, which needs Theorem 2. State prices
-    are taken measurable on the whole space, and convex prices Lipschitz on X.
+    constraint. It proves Theorem 1 for payoffs of the posterior mean, its equality case, and the
+    "if" half of Corollary 1. Not yet done: Theorems 2–6 and the "only if" half of Corollary 1,
+    which needs Theorem 2. Payoffs must be measurable on the whole space and bounded on X. Ω need
+    not be supp μ₀ (DK's choice).
   * DK's convention is Ω = supp μ₀. Here the state space is [0, 1] and the prior may lack full
     support; state prices are constrained on all beliefs on [0, 1]. Accordingly Theorem 5 says
     p̄ = p on supp μ₀ (DK: on Ω), and the "only if" directions of Theorem 6 and Remark 1 assume
@@ -388,11 +389,12 @@ Toolchain: Lean `v4.35.0`, Mathlib `v4.35.0`.
 
 `test/Sat.lean` checks that the hypotheses of the Dworczak–Kolotilin theorems are satisfiable
 (uniform prior, v(x) = x²), and `test/Counter.lean` checks the full-support counterexample for
-Theorem 6. Run each with `lake env lean test/Sat.lean`.
+Theorem 6. `test/SatMoment.lean` does the same in ℝ² (states on the unit circle, v(x) = ‖x‖²),
+where full disclosure is optimal and strictly beats silence. Run each with `lake env lean test/Sat.lean`.
 
 ## Roadmap
 * Doval–Skreta beyond Markov assessments (history-dependent PBE), and the Coasian dynamics.
 * Attainment of the dual beyond Lipschitz V (it can fail for some non-Lipschitz V with prices
   convex on ℝ), e.g. with prices convex on [0, 1] only.
-* Dworczak–Kolotilin beyond one dimension: general compact Ω, multidimensional moments, and the
-  structural results of their Sections 4.4–5.
+* Dworczak–Kolotilin beyond one dimension: Theorems 2–6 with multidimensional moments (Theorem 1
+  is done), payoffs of the whole posterior, and the structural results of their Sections 4.4–5.
